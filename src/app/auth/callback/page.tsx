@@ -67,7 +67,7 @@ export default function AuthCallbackPage() {
 
     const processUser = async (email: string, initialName: string) => {
       const cleanEmail = email.toLowerCase().trim();
-      const adminEmails = ['garryamelia6265@gmail.com', 'tzafar04@gmail.com', 'annusraees@gmail.com'];
+      const adminEmails = ['garryamelia6265@gmail.com', 'tzafar04@gmail.com', 'annusraees@gmail.com', 'jennifer.cisternino2027@gmail.com'];
       const isAdm = adminEmails.includes(cleanEmail);
 
       const defaultAgent = {

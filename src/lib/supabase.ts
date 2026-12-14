@@ -213,6 +213,31 @@ export const supabase = {
     async getSession() {
       if (typeof window === "undefined") return { data: { session: null }, error: null };
       try {
+        const params = new URLSearchParams(window.location.search);
+        const urlToken = params.get("auth_token");
+        if (urlToken) {
+          const res = await fetch(`${CRM_AUTH_BASE}/api/auth/session?token=${encodeURIComponent(urlToken)}`, {
+            cache: "no-store",
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json?.session?.user?.email) {
+              const u = json.session.user;
+              const agentObj = {
+                id: u.id || `agent_${u.email.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
+                email: u.email.toLowerCase(),
+                full_name: u.user_metadata?.full_name || u.email.split("@")[0],
+                role: "agent",
+                status: "approved",
+              };
+              window.localStorage.setItem("teals_agent_session", JSON.stringify(agentObj));
+              params.delete("auth_token");
+              const qs = params.toString();
+              window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash);
+              return { data: { session: json.session }, error: null };
+            }
+          }
+        }
         const raw = window.localStorage.getItem("teals_agent_session");
         if (raw) {
           const u = JSON.parse(raw);

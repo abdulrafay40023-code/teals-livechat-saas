@@ -6,7 +6,7 @@
   window.__TEALS_WIDGET_LOADED__ = true;
 
   var scriptEl = document.currentScript || document.querySelector('script[src*="widget.js"]');
-  var serverOrigin = 'https://teals-livechat-saas.vercel.app';
+  var serverOrigin = 'https://teals-livechat-saas-seven.vercel.app';
   if (scriptEl && scriptEl.src) {
     try {
       var url = new URL(scriptEl.src);
