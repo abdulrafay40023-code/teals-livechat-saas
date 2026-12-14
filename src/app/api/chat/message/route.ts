@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreMessage, StoreConversation, isStaffOrAdmin, isStaffOrAdminAsync } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 import { dispatchWebPushForRealtimeEvent } from '@/lib/web-push';
 import { isHumanHandoffRequested, generateAIChatResponse, sanitizeEmDashes } from '@/lib/gemini';
 import { getWebsiteConfig, detectWebsiteSlugFromUrl } from '@/lib/websites-config';

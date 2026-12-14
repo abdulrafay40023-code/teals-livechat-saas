@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 
 export async function OPTIONS() {
   return new NextResponse(null, {

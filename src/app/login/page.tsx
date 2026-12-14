@@ -275,7 +275,7 @@ export default function LoginPage() {
     setError('');
     setGoogleLoading(true);
     try {
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://teals-livechat-saas.vercel.app';
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://teals-livechat-saas-seven.vercel.app';
       const { error: authErr } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

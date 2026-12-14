@@ -230,7 +230,7 @@ export default function AdminPage() {
 
   const scriptTag = `<!-- Teals CRM Live Chat Widget -->
 <script 
-  src="https://teals-livechat-saas.vercel.app/widget.js" 
+  src="https://teals-livechat-saas-seven.vercel.app/widget.js" 
   data-property="teals-crm" 
   async>
 </script>`;

@@ -163,7 +163,7 @@ export async function sendBookingAlertToAdmin({
   const displayClientTime = clientTime || time;
   const displayTz = visitorTimezone ? visitorTimezone.replace('_', ' ') : 'Client Time';
 
-  const crmChatUrl = `https://salesflow-ai-main.vercel.app/livechat${conversationId ? `?chat=${conversationId}` : ''}`;
+  const crmChatUrl = `https://salesflow-ai-main-seven.vercel.app/livechat${conversationId ? `?chat=${conversationId}` : ''}`;
 
   const mailOptions = {
     from: `"Teals CRM Notifications" <${GMAIL_USER}>`,

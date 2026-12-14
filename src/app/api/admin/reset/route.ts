@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { granularStore } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 
 export async function POST(request: Request) {
   try {

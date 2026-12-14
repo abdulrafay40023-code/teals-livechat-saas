@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreVisitorSession, StoreMessage, isStaffOrAdmin, isStaffOrAdminAsync } from '@/lib/store';
 import { lookupGeoAsync } from '@/lib/geo';
 import { parseUserAgent } from '@/lib/device';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 import { dispatchWebPushForRealtimeEvent } from '@/lib/web-push';
 import { detectWebsiteSlugFromUrl } from '@/lib/websites-config';
 
@@ -168,8 +168,10 @@ export async function POST(req: NextRequest) {
         sessionId: sid,
         currentPage
       };
-      broadcastRealtimeEvent('visitor_arrival', arrivalPayload).catch(() => {});
-      dispatchWebPushForRealtimeEvent('visitor_arrival', arrivalPayload).catch(() => {});
+      await Promise.allSettled([
+        broadcastRealtimeEvent('visitor_arrival', arrivalPayload),
+        dispatchWebPushForRealtimeEvent('visitor_arrival', arrivalPayload),
+      ]);
     }
 
     let conv = await granularStore.getConversation(token);
@@ -197,7 +199,7 @@ export async function POST(req: NextRequest) {
       }
       if (changed) {
         conv.updated_at = nowIso;
-        granularStore.saveConversation(conv).catch(() => {});
+        await granularStore.saveConversation(conv).catch(() => {});
       }
     }
 

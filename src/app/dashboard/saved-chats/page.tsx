@@ -63,7 +63,7 @@ export default function AllChatsSavePage() {
   const [mobileColumnTab, setMobileColumnTab] = useState<'chat1' | 'chat2'>('chat1');
 
   const websites = (contextWebsites && contextWebsites.length > 0 ? contextWebsites : getAllWebsites()).filter(w => isWebsitePermitted(w.slug));
-  const supabaseBucketUrl = 'https://supabase.com/dashboard/project/nyoegrnemmravwqdcqnp/storage/buckets/teals-live-store';
+  const neonConsoleUrl = 'https://console.neon.tech/app/projects/red-bar-91708666';
 
   const fetchSavedChats = async () => {
     setLoading(true);
@@ -426,17 +426,17 @@ export default function AllChatsSavePage() {
           </div>
         </div>
 
-        {/* Supabase Storage Cloud Info & Refresh */}
+        {/* Neon Cloud Storage Info & Refresh */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <a
-            href={supabaseBucketUrl}
+            href={neonConsoleUrl}
             target="_blank"
             rel="noreferrer"
             className="px-3.5 py-2 rounded-xl bg-dark-card hover:bg-dark-cardHover border border-dark-border text-xs font-semibold text-brand-secondary hover:text-white transition-all flex items-center space-x-2 shadow-sm"
-            title="Open Supabase Cloud Storage bucket where all conversation JSON files are saved"
+            title="Open Neon Postgres Cloud Storage where all conversation records are permanently saved"
           >
             <Shield className="w-3.5 h-3.5 text-brand-emerald" />
-            <span>Supabase Cloud Bucket</span>
+            <span>Neon Cloud Storage</span>
             <ExternalLink className="w-3 h-3 text-dark-muted" />
           </a>
 

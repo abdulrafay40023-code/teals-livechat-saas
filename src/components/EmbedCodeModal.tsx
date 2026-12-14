@@ -66,7 +66,7 @@ export const EmbedCodeModal: React.FC<EmbedCodeModalProps> = ({
 
   const originUrl = typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost')
     ? window.location.origin
-    : 'https://teals-livechat-saas.vercel.app';
+    : 'https://teals-livechat-saas-seven.vercel.app';
 
   const htmlCode = `<!-- LiveChat AI Widget for ${effectiveName} (${effectiveDomain}) -->
 <script 

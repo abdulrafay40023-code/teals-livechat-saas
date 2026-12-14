@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreMessage } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 import { dispatchWebPushForRealtimeEvent } from '@/lib/web-push';
 import { getWebsiteConfig } from '@/lib/websites-config';
 import { sendBookingConfirmationToVisitor, sendBookingAlertToAdmin } from '@/lib/email';

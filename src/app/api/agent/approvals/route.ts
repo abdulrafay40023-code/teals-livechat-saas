@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreAgent } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
-import { createClient } from '@supabase/supabase-js';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
+import { crmSupabase } from '@/lib/crm-supabase';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-const CRM_SUPABASE_URL = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-const CRM_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwMTAyMTgsImV4cCI6MjEwMTU4NjIxOH0.dng1sTshSzApFQia9YPkGsaBiiwWSJYduX_bAl5asPM";
-
-const crmSupabase = createClient(CRM_SUPABASE_URL, CRM_SUPABASE_KEY);
 
 const ADMIN_EMAILS = [
   'garryamelia6265@gmail.com',
@@ -159,7 +154,7 @@ export async function POST(req: NextRequest) {
       if (idToDelete && idToDelete !== emailToDelete) await granularStore.deleteAgent(idToDelete);
 
       try {
-        const { supabaseAdmin } = await import('@/lib/supabase');
+        const { supabaseAdmin } = await import('@/lib/neon-livechat-db');
         if (emailToDelete) await supabaseAdmin.from('agents').delete().eq('email', emailToDelete);
         if (idToDelete) await supabaseAdmin.from('agents').delete().eq('id', idToDelete);
       } catch {}

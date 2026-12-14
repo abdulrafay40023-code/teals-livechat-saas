@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin, storageListWithData } from '@/lib/neon-livechat-db';
 import { WEBSITES, WebsiteConfig, buildCustomWebsiteConfig, getWebsiteConfig, REMOVED_WEBSITE_SLUGS } from '@/lib/websites-config';
 
 const BUCKET = 'teals-live-store';
@@ -406,7 +406,7 @@ class GranularStore {
     this.sessionCache.set(session.id, session);
     
     const key = `sessions/${sanitizeKey(session.id)}.json`;
-    supabaseAdmin.storage.from(BUCKET).upload(key, JSON.stringify(session), {
+    await supabaseAdmin.storage.from(BUCKET).upload(key, JSON.stringify(session), {
       upsert: true,
       contentType: 'application/json'
     }).catch(e => console.error('Cloud save session error:', e));
@@ -425,7 +425,7 @@ class GranularStore {
       session.last_active_at = new Date().toISOString();
       this.sessionCache.set(session.id, session);
       const key = `sessions/${sanitizeKey(session.id)}.json`;
-      supabaseAdmin.storage.from(BUCKET).upload(key, JSON.stringify(session), {
+      await supabaseAdmin.storage.from(BUCKET).upload(key, JSON.stringify(session), {
         upsert: true,
         contentType: 'application/json'
       }).catch(() => {});
@@ -787,99 +787,84 @@ class GranularStore {
         }
       }
 
-      // 1. Sync conversations from bucket
-      const { data: cFiles } = await supabaseAdmin.storage.from(BUCKET).list('conversations', { limit: 1000 });
-      if (Array.isArray(cFiles)) {
-        const currentConvNames = new Set(cFiles.map(f => f.name.replace('.json', '')));
-        for (const id of Array.from(this.convCache.keys())) {
-          if (!currentConvNames.has(sanitizeKey(id)) && !currentConvNames.has(id)) {
-            this.convCache.delete(id);
-          }
+      // 1. Sync all conversations in 1 single Neon Postgres batch query (zero N+1 latency)
+      const cRows = await storageListWithData(BUCKET, 'conversations');
+      const currentConvNames = new Set(cRows.map(f => f.name.replace('.json', '')));
+      for (const id of Array.from(this.convCache.keys())) {
+        if (!currentConvNames.has(sanitizeKey(id)) && !currentConvNames.has(id)) {
+          this.convCache.delete(id);
         }
       }
 
-      if (cFiles && cFiles.length > 0) {
-        await Promise.all(cFiles.map(async (f) => {
-          try {
-            const id = f.name.replace('.json', '');
-            if (this.deletedConvIds.has(id) || this.deletedConvIds.has(sanitizeKey(id))) {
-              return;
+      for (const f of cRows) {
+        try {
+          const id = f.name.replace('.json', '');
+          if (this.deletedConvIds.has(id) || this.deletedConvIds.has(sanitizeKey(id))) {
+            continue;
+          }
+          if (f.text) {
+            const c: StoreConversation = JSON.parse(f.text);
+            const existing = this.convCache.get(c.id) || this.convCache.get(id);
+            const session = c.visitor || existing?.visitor ||
+                            this.sessionCache.get(c.visitor_id || '') || 
+                            this.sessionCache.get(c.id) || 
+                            Array.from(this.sessionCache.values()).find(s => 
+                              s.visitor_token === c.visitor_id || 
+                              s.id === c.visitor_id || 
+                              s.visitor_token === c.id ||
+                              ((c.visitor_ip || existing?.visitor_ip) && s.ip_address === (c.visitor_ip || existing?.visitor_ip))
+                            );
+            if (existing) {
+              const msgMap = new Map<string, StoreMessage>();
+              (existing.messages || []).forEach(m => msgMap.set(m.id, m));
+              (c.messages || []).forEach(m => msgMap.set(m.id, m));
+              c.messages = sortMessagesChronologically(Array.from(msgMap.values()));
+              c.assigned_agent_id = c.assigned_agent_id || existing.assigned_agent_id;
+              c.assigned_agent_name = c.assigned_agent_name || existing.assigned_agent_name;
+              c.assigned_agent_email = c.assigned_agent_email || existing.assigned_agent_email;
+              c.mode = (c.assigned_agent_id || existing.assigned_agent_id || c.mode === 'human' || existing.mode === 'human') ? 'human' : 'ai';
+              c.status = (c.assigned_agent_id || existing.assigned_agent_id) ? 'active' : (c.status === 'pending_agent' || existing.status === 'pending_agent' ? 'pending_agent' : c.status);
+              c.visitor = session || c.visitor || existing.visitor;
+              c.visitor_ip = c.visitor_ip || existing.visitor_ip || session?.ip_address;
+            } else {
+              c.messages = sortMessagesChronologically(c.messages || []);
+              c.visitor = session || c.visitor;
+              c.visitor_ip = c.visitor_ip || session?.ip_address;
             }
-            const { data } = await supabaseAdmin.storage.from(BUCKET).download(`conversations/${f.name}`);
-            if (data) {
-              const text = await parseStorageData(data);
-              if (text) {
-                const c: StoreConversation = JSON.parse(text);
-                const existing = this.convCache.get(c.id) || this.convCache.get(id);
-                const session = c.visitor || existing?.visitor ||
-                                this.sessionCache.get(c.visitor_id || '') || 
-                                this.sessionCache.get(c.id) || 
-                                Array.from(this.sessionCache.values()).find(s => 
-                                  s.visitor_token === c.visitor_id || 
-                                  s.id === c.visitor_id || 
-                                  s.visitor_token === c.id ||
-                                  ((c.visitor_ip || existing?.visitor_ip) && s.ip_address === (c.visitor_ip || existing?.visitor_ip))
-                                );
-                if (existing) {
-                  const msgMap = new Map<string, StoreMessage>();
-                  (existing.messages || []).forEach(m => msgMap.set(m.id, m));
-                  (c.messages || []).forEach(m => msgMap.set(m.id, m));
-                  c.messages = sortMessagesChronologically(Array.from(msgMap.values()));
-                  c.assigned_agent_id = c.assigned_agent_id || existing.assigned_agent_id;
-                  c.assigned_agent_name = c.assigned_agent_name || existing.assigned_agent_name;
-                  c.assigned_agent_email = c.assigned_agent_email || existing.assigned_agent_email;
-                  c.mode = (c.assigned_agent_id || existing.assigned_agent_id || c.mode === 'human' || existing.mode === 'human') ? 'human' : 'ai';
-                  c.status = (c.assigned_agent_id || existing.assigned_agent_id) ? 'active' : (c.status === 'pending_agent' || existing.status === 'pending_agent' ? 'pending_agent' : c.status);
-                  c.visitor = session || c.visitor || existing.visitor;
-                  c.visitor_ip = c.visitor_ip || existing.visitor_ip || session?.ip_address;
-                } else {
-                  c.messages = sortMessagesChronologically(c.messages || []);
-                  c.visitor = session || c.visitor;
-                  c.visitor_ip = c.visitor_ip || session?.ip_address;
-                }
-                this.convCache.set(c.id, c);
-              }
-            }
-          } catch {}
-        }));
+            this.convCache.set(c.id, c);
+          }
+        } catch {}
       }
 
-      // 2. Sync sessions from bucket
-      const { data: sFiles } = await supabaseAdmin.storage.from(BUCKET).list('sessions', { limit: 1000 });
-      const currentSessNames = new Set((sFiles || []).map(f => f.name.replace('.json', '')));
+      // 2. Sync all sessions in 1 single Neon Postgres batch query
+      const sRows = await storageListWithData(BUCKET, 'sessions');
+      const currentSessNames = new Set(sRows.map(f => f.name.replace('.json', '')));
 
-      // Prune deleted sessions from cache
       for (const id of Array.from(this.sessionCache.keys())) {
-        if (!currentSessNames.has(sanitizeKey(id))) {
+        if (!currentSessNames.has(sanitizeKey(id)) && !currentSessNames.has(id)) {
           this.sessionCache.delete(id);
         }
       }
 
-      if (sFiles && sFiles.length > 0) {
-        await Promise.all(sFiles.map(async (f) => {
-          try {
-            const id = f.name.replace('.json', '');
-            const lastLoaded = this.sessionFileTimestamps.get(id);
-            const isStaleOrMissing = !this.sessionCache.has(id) || !lastLoaded || (f.updated_at && lastLoaded !== f.updated_at);
-            if (isStaleOrMissing) {
-              const { data } = await supabaseAdmin.storage.from(BUCKET).download(`sessions/${f.name}`);
-              if (data) {
-                const text = await parseStorageData(data);
-                if (text) {
-                  const s: StoreVisitorSession = JSON.parse(text);
-                  if (s.property_slug === 'teals-crm' || s.property_slug === 'salesflow-ai-main' || !s.property_slug) {
-                    supabaseAdmin.storage.from(BUCKET).remove([`sessions/${f.name}`]).catch(() => {});
-                  } else {
-                    this.sessionCache.set(s.id, s);
-                    if (f.updated_at) {
-                      this.sessionFileTimestamps.set(id, f.updated_at);
-                    }
-                  }
-                }
+      for (const f of sRows) {
+        try {
+          if (f.text) {
+            const s: StoreVisitorSession = JSON.parse(f.text);
+            if (s.property_slug === 'teals-crm' || s.property_slug === 'salesflow-ai-main' || !s.property_slug) {
+              supabaseAdmin.storage.from(BUCKET).remove([f.path]).catch(() => {});
+            } else {
+              const prev = this.sessionCache.get(s.id);
+              const prevTs = prev?.last_active_at ? new Date(prev.last_active_at).getTime() : 0;
+              const dbTs = s.last_active_at ? new Date(s.last_active_at).getTime() : 0;
+              if (!prev || dbTs >= prevTs) {
+                this.sessionCache.set(s.id, s);
+              }
+              if (f.updated_at) {
+                this.sessionFileTimestamps.set(f.name.replace('.json', ''), f.updated_at);
               }
             }
-          } catch {}
-        }));
+          }
+        } catch {}
       }
     } catch (e) {
       console.error('Storage sync error:', e);
@@ -921,7 +906,7 @@ class GranularStore {
       const page = (s.current_page || '').toLowerCase();
       if (p === 'teals-crm' || p === 'salesflow-ai-main' || p === 'localhost') return false;
       if (this.removedWebsites.has(p)) return false;
-      if (page.includes('salesflow-ai-main.vercel.app') || page.includes('teals-livechat-saas.vercel.app')) return false;
+      if (page.includes('salesflow-ai-main') || page.includes('teals-livechat-saas')) return false;
       return true;
     });
     const allConvs = Array.from(this.convCache.values()).filter(c => {

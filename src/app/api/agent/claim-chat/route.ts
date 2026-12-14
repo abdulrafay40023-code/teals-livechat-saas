@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreMessage } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 import { crmSupabase } from '@/lib/crm-supabase';
 
 export async function POST(req: NextRequest) {

@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import { supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/neon-livechat-db';
 
 export const VAPID_PUBLIC_KEY =
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
@@ -197,7 +197,7 @@ export async function dispatchWebPushForRealtimeEvent(event: string, rawPayload:
     let title = 'Teals CRM Alert';
     let body = 'You have a new update in Teals CRM.';
     let tag = `teals_push_${Date.now()}`;
-    let url = 'https://salesflow-ai-main.vercel.app/livechat';
+    let url = 'https://salesflow-ai-main-seven.vercel.app/livechat';
     let propertySlug = '';
     let pushType: 'visitor' | 'message' | 'handoff' = 'visitor';
 
@@ -237,7 +237,7 @@ export async function dispatchWebPushForRealtimeEvent(event: string, rawPayload:
         ? `${flag ? flag + ' ' : ''}Visitor active from ${loc}.`
         : `A new visitor is actively browsing ${propName}.`;
       tag = `visitor_${propertySlug}_${token || now}`;
-      url = 'https://salesflow-ai-main.vercel.app/livechat?view=monitoring';
+      url = 'https://salesflow-ai-main-seven.vercel.app/livechat?view=monitoring';
       pushType = 'visitor';
     } else if (event === 'chat_message') {
       const msg = payload.message;
@@ -260,7 +260,7 @@ export async function dispatchWebPushForRealtimeEvent(event: string, rawPayload:
         title = `🚨 Live Agent Requested (${propName})`;
         body = 'A customer is waiting to speak with a human support agent!';
         tag = `handoff_${cId}_${now}`;
-        url = 'https://salesflow-ai-main.vercel.app/livechat?view=chats';
+        url = 'https://salesflow-ai-main-seven.vercel.app/livechat?view=chats';
         pushType = 'handoff';
       } else if (msg && msg.sender_type === 'visitor') {
         const msgId = msg.id || `${msg.conversation_id}_${msg.content}`;
@@ -278,7 +278,7 @@ export async function dispatchWebPushForRealtimeEvent(event: string, rawPayload:
         title = `💬 ${sender}`;
         body = snippet;
         tag = `msg_${msgId}`;
-        url = 'https://salesflow-ai-main.vercel.app/livechat?view=chats';
+        url = 'https://salesflow-ai-main-seven.vercel.app/livechat?view=chats';
         pushType = 'message';
       } else {
         return;

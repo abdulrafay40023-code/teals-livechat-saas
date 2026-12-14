@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { granularStore, StoreVisitorSession } from '@/lib/store';
-import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { broadcastRealtimeEvent } from '@/lib/realtime-server';
 import { isPrivateIp, lookupGeoAsync } from '@/lib/geo';
 import { detectWebsiteSlugFromUrl } from '@/lib/websites-config';
 
