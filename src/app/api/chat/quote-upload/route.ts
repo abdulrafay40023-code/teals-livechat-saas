@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ensureLivechatSchema, getLivechatPool, storageUpload } from '@/lib/neon-livechat-db';
+import { storageDownloadWithMeta, storageUpload } from '@/lib/neon-livechat-db';
 
 const BUCKET = 'teals-live-store';
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3 MB
@@ -73,20 +73,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid file path' }, { status: 400, headers: CORS_HEADERS });
     }
 
-    await ensureLivechatSchema();
-    const pool = getLivechatPool();
-    const res = await pool.query(
-      `SELECT content_type, data FROM public.livechat_storage WHERE bucket = $1 AND path = $2 LIMIT 1`,
-      [BUCKET, filePath]
-    );
-
-    if (!res.rows.length) {
+    const dl = await storageDownloadWithMeta(BUCKET, filePath);
+    if (dl.error || !dl.data) {
       return NextResponse.json({ error: 'File not found' }, { status: 404, headers: CORS_HEADERS });
     }
 
-    const row = res.rows[0];
-    const contentType = String(row.content_type || 'application/octet-stream');
-    const buf: Buffer = row.data;
+    const contentType = dl.data.contentType || 'application/octet-stream';
+    const buf = dl.data.buffer;
     const rawFilename = filePath.split('/').pop()?.replace(/^\d+_[a-z0-9]+_/, '') || 'artwork';
     const safeDownloadName = rawFilename.replace(/"/g, '');
     const isSafeInlineImage = /^image\/(png|jpeg|jpg|webp|gif)$/i.test(contentType);
