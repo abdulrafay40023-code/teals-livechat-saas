@@ -369,18 +369,6 @@ export async function POST(req: NextRequest) {
         conversation: conv,
         isHandoffRequested: false
       };
-      // 1. Broadcast visitor message instantly in parallel with storage
-      await Promise.all([
-        broadcastRealtimeEvent('chat_message', aiVisitorPayload),
-        dispatchWebPushForRealtimeEvent('chat_message', aiVisitorPayload),
-        (isFirstVisitorMsg || isBrandNewConv) ? broadcastRealtimeEvent('new_conversation', {
-          conversationId: conv.id,
-          conversation: conv
-        }) : Promise.resolve(),
-        granularStore.saveConversation(conv)
-      ]);
-
-      // 2. Generate AI response in background
       const historyForAI = conv.messages
         .filter(m => m.sender_type === 'visitor' || m.sender_type === 'ai')
         .map(m => ({
@@ -391,11 +379,22 @@ export async function POST(req: NextRequest) {
       const activeSlug = conv.property_slug || effectiveSlug || 'teals-crm';
       const activeSiteConfig = getWebsiteConfig(activeSlug);
 
-      const aiRes = await generateAIChatResponse({
-        messages: historyForAI,
-        visitorName: conv.visitor_name,
-        property: activeSlug
-      });
+      // Fire web push non-blocking; run Gemini AI response IN PARALLEL with visitor message save & broadcast!
+      dispatchWebPushForRealtimeEvent('chat_message', aiVisitorPayload).catch(() => {});
+
+      const [aiRes] = await Promise.all([
+        generateAIChatResponse({
+          messages: historyForAI,
+          visitorName: conv.visitor_name,
+          property: activeSlug
+        }),
+        broadcastRealtimeEvent('chat_message', aiVisitorPayload),
+        (isFirstVisitorMsg || isBrandNewConv) ? broadcastRealtimeEvent('new_conversation', {
+          conversationId: conv.id,
+          conversation: conv
+        }) : Promise.resolve(),
+        granularStore.saveConversation(conv)
+      ]);
 
       // Reload fresh conversation state from store
       const freshConv = await granularStore.getConversation(conv.id) || conv;

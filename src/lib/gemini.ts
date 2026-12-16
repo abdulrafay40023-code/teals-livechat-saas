@@ -595,64 +595,74 @@ ${isPricingOrBookingRequested(lastMsg) ? (siteConfig.id === 'patch-and-promos'
   ? `\nCRITICAL PRICING & QUOTATION INSTRUCTION: The visitor is inquiring about PRICING, QUOTES, or BOOKING. Explain that pricing is based on product, dimensions, backing, and quantity, and invite them to submit the interactive Fast Quote & Consultation Booking form right below in the chat (reply within 1 hour + book call). DO NOT deflect to phone numbers, and DO NOT tell them to type "real person"!`
   : `\nCRITICAL PRICING & QUOTATION INSTRUCTION: The visitor is inquiring about PRICING, ESTIMATES, PACKAGES, or PRIZES. Explain clearly that our pricing is tailored to project scope and automation level, and warmly invite them to book a free 1-on-1 Zoom consultation with our senior specialist using the booking card directly below in the chat to review the strategy and finalize custom pricing. DO NOT deflect to phone numbers, and DO NOT tell them to type "real person"!`) : ''}`;
 
-  // Ultra-fast Gemini models ordered by speed, stability, and availability
+  // Verified sub-second Gemini models (ordered by fastest latency with MINIMAL thinking)
   const modelsToTry = [
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-3.5-flash-lite',
+    'gemini-3-flash-preview',
+    'gemini-flash-lite-latest',
     'gemini-flash-latest'
   ];
+
+  // Build normalized conversation history once outside the retry loop
+  const conversationHistory = messages.slice(-5, -1).map(m => ({
+    role: m.role === 'user' ? 'user' as const : 'model' as const,
+    parts: [{ text: m.content }]
+  }));
+
+  while (conversationHistory.length > 0 && conversationHistory[0].role !== 'user') {
+    conversationHistory.shift();
+  }
+
+  const cleanHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+  for (const item of conversationHistory) {
+    if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === item.role) {
+      cleanHistory[cleanHistory.length - 1].parts[0].text += '\n' + item.parts[0].text;
+    } else {
+      cleanHistory.push(item);
+    }
+  }
+  const contentsPayload = [...cleanHistory, { role: 'user' as const, parts: [{ text: lastMsg }] }];
 
   const keysToTry = getGeminiKeyPool(siteConfig.geminiApiKey);
 
   for (const key of keysToTry) {
-    const aiClient = new GoogleGenerativeAI(key);
-
     for (const modelName of modelsToTry) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
       try {
-        const model = aiClient.getGenerativeModel({
-          model: modelName,
-          systemInstruction: systemPrompt,
-          generationConfig: {
-            maxOutputTokens: 1600,
-            temperature: 0.7
+        const apiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: contentsPayload,
+              generationConfig: {
+                maxOutputTokens: 550,
+                temperature: 0.65,
+                ...(modelName !== 'gemini-flash-latest' ? { thinkingConfig: { thinkingLevel: 'MINIMAL' } } : {})
+              }
+            })
           }
-        });
+        );
+        clearTimeout(timer);
 
-        // Slice to recent messages excluding the current prompt
-        const conversationHistory = messages.slice(-5, -1).map(m => ({
-          role: m.role === 'user' ? 'user' as const : 'model' as const,
-          parts: [{ text: m.content }]
-        }));
-
-        while (conversationHistory.length > 0 && conversationHistory[0].role !== 'user') {
-          conversationHistory.shift();
+        if (!apiRes.ok) {
+          const errBody = await apiRes.text().catch(() => '');
+          throw new Error(`HTTP ${apiRes.status}: ${errBody.slice(0, 200)}`);
         }
 
-        const cleanHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-        for (const item of conversationHistory) {
-          if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === item.role) {
-            cleanHistory[cleanHistory.length - 1].parts[0].text += '\n' + item.parts[0].text;
-          } else {
-            cleanHistory.push(item);
-          }
-        }
+        const data: any = await apiRes.json();
+        const rawText: string = (data?.candidates?.[0]?.content?.parts || [])
+          .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+          .join('')
+          .trim();
 
-        const chat = model.startChat({
-          history: cleanHistory
-        });
-
-        // 12s timeout promise race so the model has enough time to generate full grounded response
-        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000));
-        const sendPromise = chat.sendMessage(lastMsg);
-        const result = await Promise.race([sendPromise, timeoutPromise]);
-
-        if (!result) {
-          console.warn(`Model ${modelName} timed out after 12s, trying next...`);
+        if (!rawText) {
           continue;
         }
 
-        const rawText = result.response.text();
         const handoffRequired = isHumanHandoffRequested(lastMsg);
         let cleanText = rawText
           .replace(/\[HANDOFF_REQUIRED\]/g, '')
@@ -713,6 +723,7 @@ ${isPricingOrBookingRequested(lastMsg) ? (siteConfig.id === 'patch-and-promos'
           };
         }
       } catch (err: unknown) {
+        clearTimeout(timer);
         const errMsg = (err as Error)?.message || '';
         console.warn(`Model ${modelName} with key ${key?.substring(0, 8)}... failed:`, errMsg);
         if (
