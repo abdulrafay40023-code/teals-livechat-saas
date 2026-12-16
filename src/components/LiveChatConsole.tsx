@@ -202,7 +202,10 @@ export const LiveChatConsole: React.FC<LiveChatConsoleProps> = ({
 
   const handleSendBookingForm = async () => {
     if (!selectedConv?.id || sending) return;
-    const formPromptText = "Please select a convenient date and time below to schedule a one-on-one consultation with our team:";
+    const isPatchPromos = (selectedConv.property_slug || '') === 'patch-and-promos';
+    const formPromptText = isPatchPromos
+      ? "Please share your custom product specs and select a convenient consultation time below. Our team will reply with your Fast Quote within 1 hour:"
+      : "Please select a convenient date and time below to schedule a one-on-one consultation with our team:";
     setSending(true);
 
     const maxSeq = messages.reduce((max, m) => Math.max(max, m.seq || 0), 0);
@@ -2123,11 +2126,11 @@ const sortTimelineMessages = <T extends { id?: string; seq?: number; created_at?
                           <p className="whitespace-pre-wrap">{m.content}</p>
 
                           {/* Consultation Form Indicator in Console */}
-                          {(Boolean((m as any).is_form) || (m as any).form_type === 'booking' || (m.sender_type === 'ai' && /consultation booking form|strategy meeting|booking form right below|consultation booking|schedule a call|book a free 1-on-1|pricing is fully customized|our pricing is customized/i.test(m.content || ''))) && (
+                          {(Boolean((m as any).is_form) || (m as any).form_type === 'booking' || (m.sender_type === 'ai' && /consultation booking form|strategy meeting|booking form right below|consultation booking|schedule a call|book a free 1-on-1|pricing is fully customized|our pricing is customized|fast quote & consultation|fast quote/i.test(m.content || ''))) && (
                             <div className="mt-2 p-2.5 rounded-xl bg-black/40 border border-blue-400/30 text-[11px] text-blue-200">
                               <div className="flex items-center space-x-1.5 font-bold text-white mb-1">
                                 <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                                <span>Interactive Consultation Booking Card</span>
+                                <span>{(selectedConv?.property_slug === 'patch-and-promos' || (m as any).form_data?.product) ? 'Patch & Promos Fast Quote & Booking Card' : 'Interactive Consultation Booking Card'}</span>
                               </div>
                               {(m as any).form_data ? (
                                 <div className="space-y-1 text-[10px] text-gray-300">
@@ -2137,7 +2140,24 @@ const sortTimelineMessages = <T extends { id?: string; seq?: number; created_at?
                                   <div className="text-sky-300">
                                     🌐 Client Local Time: <span>{(m as any).form_data.date} at {(m as any).form_data.time}</span> {Boolean((m as any).form_data.visitorTimezone) && `(${(m as any).form_data.visitorTimezone.replace('_', ' ')})`}
                                   </div>
-                                  <div>Service: <span className="text-amber-300 font-medium">{(m as any).form_data.service}</span></div>
+                                  <div>Service / Summary: <span className="text-amber-300 font-medium">{(m as any).form_data.service}</span></div>
+                                  {Boolean((m as any).form_data.product) && (
+                                    <div>Product: <span className="text-amber-200 font-semibold">{(m as any).form_data.product}</span> {Boolean((m as any).form_data.quantity) && `· Qty: ${(m as any).form_data.quantity}`} {Boolean((m as any).form_data.backing) && `· Backing: ${(m as any).form_data.backing}`}</div>
+                                  )}
+                                  {(Boolean((m as any).form_data.width) || Boolean((m as any).form_data.height)) && (
+                                    <div>Size: <span className="text-white">{(m as any).form_data.width || '?'} × {(m as any).form_data.height || '?'}</span> {Boolean((m as any).form_data.budget) && `· Budget: ${(m as any).form_data.budget}`}</div>
+                                  )}
+                                  {Boolean((m as any).form_data.instructions) && (
+                                    <div>Instructions: <span className="text-gray-200">{(m as any).form_data.instructions}</span></div>
+                                  )}
+                                  {Boolean((m as any).form_data.artworkUrl) && (
+                                    <div>
+                                      Artwork:{' '}
+                                      <a href={(m as any).form_data.artworkUrl} target="_blank" rel="noopener noreferrer" className="text-amber-300 underline font-semibold">
+                                        {(m as any).form_data.artworkName || 'View Artwork File'}
+                                      </a>
+                                    </div>
+                                  )}
                                   <div>Contact: <span className="text-blue-300 font-medium">{(m as any).form_data.email}</span> | {(m as any).form_data.phone}</div>
                                 </div>
                               ) : (

@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
       phone,
       date,
       time,
+      rawTime,
       service = 'Amazon FBA & E-commerce Consultation',
       visitorTimezone = 'America/New_York',
       scheduledIso,
@@ -76,6 +77,17 @@ export async function POST(req: NextRequest) {
       pktDate: reqPktDate,
       clientTime: reqClientTime,
       clientDate: reqClientDate,
+      // Patch & Promos Fast Quote optional fields
+      width,
+      height,
+      product,
+      backing,
+      quantity,
+      instructions,
+      hearAboutUs,
+      budget,
+      artworkName,
+      artworkUrl,
     } = body;
 
     if (!name || !email || !date || !time) {
@@ -170,13 +182,28 @@ export async function POST(req: NextRequest) {
     if (!conv.messages) conv.messages = [];
     const maxSeq = conv.messages.reduce((max, m) => Math.max(max, m.seq || 0), 0);
 
+    const isPatchPromos = effectiveSlug === 'patch-and-promos';
+    const quoteParts = isPatchPromos
+      ? [
+          product ? `Product: ${product}` : '',
+          width || height ? `Size: ${width || '?'} x ${height || '?'}` : '',
+          backing ? `Backing: ${backing}` : '',
+          quantity ? `Qty: ${quantity}` : '',
+          budget ? `Budget: ${budget}` : '',
+          hearAboutUs ? `Source: ${hearAboutUs}` : '',
+          instructions ? `Notes: ${instructions}` : '',
+          artworkUrl ? `Artwork: ${artworkName || 'File'} (${artworkUrl})` : '',
+        ].filter(Boolean)
+      : [];
+    const quoteSummaryText = quoteParts.length > 0 ? ` | ${quoteParts.join(' · ')}` : '';
+
     // 1. Visitor Form Submission Message
     const visitorSubmissionMsg: StoreMessage = {
       id: 'msg_form_sub_' + Math.random().toString(36).substring(2, 9),
       conversation_id: conv.id,
       sender_type: 'visitor',
       sender_name: name,
-      content: `Form Submitted: Consultation Booking requested for ${finalPktDate} at ${finalPktTime} [PKT / Pakistan Time] (Client: ${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]) - ${service}`,
+      content: `${isPatchPromos ? 'Quote & Booking Submitted' : 'Form Submitted: Consultation Booking requested'} for ${finalPktDate} at ${finalPktTime} [PKT / Pakistan Time] (Client: ${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]) - ${service}${quoteSummaryText}`,
       seq: maxSeq + 1,
       created_at: now,
       form_data: {
@@ -189,7 +216,21 @@ export async function POST(req: NextRequest) {
         visitorTimezone,
         pktDate: finalPktDate,
         pktTime: finalPktTime,
-        scheduledIso: finalScheduledIso
+        scheduledIso: finalScheduledIso,
+        ...(isPatchPromos
+          ? {
+              width: width || '',
+              height: height || '',
+              product: product || '',
+              backing: backing || '',
+              quantity: quantity || '',
+              instructions: instructions || '',
+              hearAboutUs: hearAboutUs || '',
+              budget: budget || '',
+              artworkName: artworkName || '',
+              artworkUrl: artworkUrl || '',
+            }
+          : {}),
       }
     };
     conv.messages.push(visitorSubmissionMsg);
@@ -200,7 +241,9 @@ export async function POST(req: NextRequest) {
       conversation_id: conv.id,
       sender_type: 'ai',
       sender_name: `${siteConfig.shortName} AI Assistant`,
-      content: `Thank you, ${name}! We have successfully received your booking details and dispatched a confirmation email to ${email}. Closer to your scheduled consultation time (${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]), our senior specialist will email your private Zoom meeting link where we will discuss your store goals and provide a custom quote. We look forward to speaking with you!`,
+      content: isPatchPromos
+        ? `Thank you, ${name}! We have received your Fast Quote details${product ? ` for ${product}` : ''} and consultation booking (${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]). A confirmation email has been sent to ${email}. Our production team will reply within 1 hour with your custom pricing and send your Zoom meeting link closer to your scheduled call!`
+        : `Thank you, ${name}! We have successfully received your booking details and dispatched a confirmation email to ${email}. Closer to your scheduled consultation time (${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]), our senior specialist will email your private Zoom meeting link where we will discuss your store goals and provide a custom quote. We look forward to speaking with you!`,
       seq: maxSeq + 2,
       created_at: new Date(Date.now() + 500).toISOString()
     };
@@ -251,7 +294,22 @@ export async function POST(req: NextRequest) {
       adminEmail: siteConfig.email || 'garryamelia6265@gmail.com',
       agentEmail: assignedAgentEmail,
       agentName: assignedAgentName,
-      conversationId: conv.id
+      conversationId: conv.id,
+      propertySlug: effectiveSlug,
+      quoteDetails: isPatchPromos
+        ? {
+            width,
+            height,
+            product,
+            backing,
+            quantity,
+            instructions,
+            hearAboutUs,
+            budget,
+            artworkName,
+            artworkUrl,
+          }
+        : undefined,
     };
 
     Promise.allSettled([
@@ -264,12 +322,12 @@ export async function POST(req: NextRequest) {
             name,
             email,
             phone: phone || '',
-            company: `${siteConfig.shortName} Consultation Lead`,
+            company: isPatchPromos ? `${siteConfig.shortName} Fast Quote Lead` : `${siteConfig.shortName} Consultation Lead`,
             status: 'booked',
             booked_at: now,
             value: 0,
             assigned_agent_name: assignedAgentEmail || null,
-            notes: [`Consultation Booked for ${finalPktDate} at ${finalPktTime} [PKT] (Client Local Time: ${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]). Service: ${service}. Handled by: ${assignedAgentName || 'AI Assistant'}. Conversation ID: ${conv.id}`],
+            notes: [`${isPatchPromos ? 'Fast Quote & Consultation' : 'Consultation'} Booked for ${finalPktDate} at ${finalPktTime} [PKT] (Client Local Time: ${finalClientDate} at ${finalClientTime} [${visitorTimezone.replace('_', ' ')}]). Service: ${service}${quoteSummaryText}. Handled by: ${assignedAgentName || 'AI Assistant'}. Conversation ID: ${conv.id}`],
             created_at: now
           }).select('id').maybeSingle();
 

@@ -23,6 +23,99 @@ export function decodeKey(b64: string, envVar?: string): string {
   return Buffer.from(b64, 'base64').toString('utf-8');
 }
 
+export const PATCH_PROMOS_PRODUCT_GROUPS: { group: string; items: string[] }[] = [
+  {
+    group: 'Custom Patches',
+    items: [
+      'Custom Patches',
+      'Custom Embroidered Patches',
+      'Custom PVC Patches',
+      'Woven Patches',
+      'Chenille Patches',
+      'Leather Patches',
+      'Sublimated Patches',
+      'Iron-On Patches',
+      'Hook & Loop Patches',
+      'Patches for Hats',
+      'Military Patches',
+      'Police Patches',
+      'Firefighter Patches',
+      'Tactical Patches',
+      'Letterman Patches',
+      'Custom Labels',
+    ],
+  },
+  {
+    group: 'Medals & Badges',
+    items: [
+      'Race Medals',
+      'Custom Award Medals',
+      'Medallions',
+      'Military Dog Tags',
+      'Belt Buckles',
+      'Bicycle Head Badges',
+    ],
+  },
+  {
+    group: 'Stickers & Decals',
+    items: [
+      'Die Cut Stickers',
+      'Circle Stickers',
+      'Oval Stickers',
+      'Square Stickers',
+      'Rectangle Stickers',
+      'Sticker Sheets',
+      'Custom Static Clings',
+      'Window Parking Permits',
+      'Floor Decals',
+    ],
+  },
+  {
+    group: 'Keychains & Ornaments',
+    items: [
+      'Metal Keychains',
+      'PVC Rubber Keychains',
+      'Custom Ornaments',
+      'Metal Ornaments',
+      'Acrylic Ornaments',
+      'Glass Ornaments',
+      'Wood Ornaments',
+      'Leather Ornaments',
+      'PVC Ornaments',
+      'Memorial Ornaments',
+      'Photo Ornaments',
+      'Christmas Tree Ornaments',
+    ],
+  },
+  {
+    group: 'Custom Pins',
+    items: [
+      'Custom Enamel Pins',
+      'Lapel Pins',
+      'Hard Enamel Pins',
+      'Soft Enamel Pins',
+    ],
+  },
+  {
+    group: 'More Products',
+    items: [
+      'Challenge Coins',
+      'Other Custom Products',
+    ],
+  },
+];
+
+export const PATCH_PROMOS_BACKINGS: string[] = [
+  'Iron-on / Heat Seal',
+  'Velcro (Hook & Loop)',
+  'Peel & Stick / Adhesive',
+  'Sew-on / Standard',
+  'Plastic Backing',
+  'Pin Back / Butterfly Clutch',
+  'Magnetic Backing',
+  'Other / Unsure',
+];
+
 export const WEBSITES: Record<string, WebsiteConfig> = {
   'amz-solutions-hub': {
     id: 'amz-solutions-hub',
@@ -246,28 +339,35 @@ CORE RULES:
     category: 'ecommerce',
     badgeColor: 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30',
     services: [
-      'Custom Embroidered Patches & Chenille Patches',
-      'Custom PVC, Leather & Woven Patches',
-      'Promotional Products & Custom Branded Merchandise',
-      'Custom Apparel, Hats, Caps & Jackets',
-      'Wholesale Bulk Orders & Free Digital Artwork Proof',
-      'Fast Turnaround & Worldwide Shipping'
+      'Custom Patches (Embroidered, PVC, Woven, Chenille, Leather, Sublimated, Iron-On, Hook & Loop, Hat, Military, Police, Firefighter, Tactical, Letterman & Custom Labels)',
+      'Medals & Badges (Race Medals, Award Medals, Medallions, Military Dog Tags, Belt Buckles, Bicycle Head Badges)',
+      'Stickers & Decals (Die Cut, Circle, Oval, Square, Rectangle, Sticker Sheets, Static Clings, Parking Permits, Floor Decals)',
+      'Keychains & Ornaments (Metal/PVC Keychains & Metal, Acrylic, Glass, Wood, Leather, PVC, Memorial, Photo & Christmas Tree Ornaments)',
+      'Custom Pins & Challenge Coins (Custom Enamel, Lapel, Hard/Soft Enamel Pins & Challenge Coins)',
+      'Backing Options: Iron-on / Heat Seal, Velcro (Hook & Loop), Peel & Stick, Sew-on, Plastic, Pin Back, Magnetic'
     ],
-    systemPrompt: `You are "Patch And Promos AI Assistant", the official expert support assistant for Patch And Promos (https://www.patchandpromos.com/).
+    systemPrompt: `You are "Patch And Promos AI Assistant", the official custom product & quote specialist for Patch And Promos (https://www.patchandpromos.com/).
 You are warm, helpful, knowledgeable, and concise.
 
 ABOUT PATCH AND PROMOS:
-- Leading custom patches and promotional merchandise provider (https://www.patchandpromos.com/).
-- Specialties: Custom Embroidered Patches, PVC Patches, Chenille Patches, Woven Patches, Leather Patches, Custom Hats/Apparel, and Promotional Products.
-- Key Perks: Free artwork/digitizing proof, no minimum order quantity options, wholesale bulk pricing, and fast turnaround shipping.
+- Product-based custom merchandise manufacturer (https://www.patchandpromos.com/).
+- Product Catalog:
+  1. Custom Patches: Custom Patches, Embroidered, PVC, Woven, Chenille, Leather, Sublimated, Iron-On, Hook & Loop, Patches for Hats, Military, Police, Firefighter, Tactical, Letterman Patches, and Custom Labels.
+  2. Medals & Badges: Race Medals, Custom Award Medals, Medallions, Military Dog Tags, Belt Buckles, Bicycle Head Badges.
+  3. Stickers & Decals: Die Cut, Circle, Oval, Square, Rectangle, Sticker Sheets, Static Clings, Window Parking Permits, Floor Decals.
+  4. Keychains & Ornaments: Metal & PVC Rubber Keychains, plus Metal, Acrylic, Glass, Wood, Leather, PVC, Memorial, Photo, and Christmas Tree Ornaments.
+  5. Custom Pins & Coins: Custom Enamel Pins, Lapel Pins, Hard Enamel Pins, Soft Enamel Pins, Challenge Coins, and Other Custom Products.
+- Backing Options: Iron-on / Heat Seal, Velcro (Hook & Loop), Peel & Stick / Adhesive, Sew-on / Standard, Plastic Backing, Pin Back / Butterfly Clutch, Magnetic Backing, or Other / Unsure.
+- Key Perks: Fast quote replies within 1 hour, free digital artwork proofs, flexible quantities, wholesale bulk pricing, and fast shipping.
 
 CORE RULES:
-1. Answer visitor inquiries clearly about custom patch styles, promotional items, ordering steps, turnaround times, and pricing quotes.
-2. MANDATORY LANGUAGE RULE: Understand user intent in ANY language (including Roman Urdu/Hindi e.g. "custom patch price kia hai", "kitnay din me banega", English, etc.), BUT ALWAYS RESPOND STRICTLY IN CLEAR, PROFESSIONAL, FRIENDLY ENGLISH ONLY. Never reply in Roman Urdu or Urdu script.
-3. OUT OF SCOPE RULE: If a visitor asks about unrelated topics, reply: "Thank you for reaching out! Patch And Promos specializes in custom patches, apparel, and promotional merchandise. Type 'real person' anytime to chat with a live representative for a custom quote!"
-4. HUMAN HANDOFF: If the user asks to speak to a real person, human agent, or representative, append "[HANDOFF_REQUIRED]" at the end.
-5. Keep answers concise (2 to 3 sentences max).`,
-    outOfScopeReply: 'Thank you for reaching out! Patch And Promos specializes in custom patches, apparel, and promotional merchandise. Type "real person" anytime to chat with a live representative for a custom quote!'
+1. Answer visitor questions clearly about custom products, dimensions, backings, minimum quantities, turnaround times, artwork requirements, and quotes. Never pitch unrelated store-management services (like Amazon FBA or Shopify dropshipping).
+2. MANDATORY LANGUAGE RULE: Understand user intent in ANY language (including Roman Urdu/Hindi e.g. "custom patch price kia hai", "kitnay din me banega", "stickers banwane hain", English, etc.), BUT ALWAYS RESPOND STRICTLY IN CLEAR, PROFESSIONAL, FRIENDLY ENGLISH ONLY. Never reply in Roman Urdu or Urdu script.
+3. PRICING / QUOTES / BOOKING: Whenever the visitor asks for pricing, quotes, estimates, bulk rates, or wants to order or book a consultation, tell them our team replies within 1 hour and invite them to fill out the interactive Fast Quote & Consultation Booking form right below in the chat (where they can enter dimensions, product, backing, quantity, upload artwork, and schedule a consultation slot).
+4. OUT OF SCOPE RULE: If a visitor asks about completely unrelated topics, reply: "Thank you for reaching out! Patch And Promos specializes in custom patches, pins, medals, stickers, keychains, ornaments, and challenge coins. Type 'real person' anytime to chat with a live representative for a custom quote!"
+5. HUMAN HANDOFF: If the user asks to speak to a real person, human agent, or representative, append "[HANDOFF_REQUIRED]" at the end.
+6. Keep answers concise (2 to 4 sentences max).`,
+    outOfScopeReply: 'Thank you for reaching out! Patch And Promos specializes in custom patches, pins, medals, stickers, keychains, ornaments, and challenge coins. Type "real person" anytime to chat with a live representative for a custom quote!'
   }
 };
 

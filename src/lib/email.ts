@@ -13,6 +13,14 @@ export const transporter = nodemailer.createTransport({
   },
 });
 
+function escapeHtml(val?: string): string {
+  return String(val || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export interface BookingEmailParams {
   visitorName: string;
   visitorEmail: string;
@@ -31,6 +39,47 @@ export interface BookingEmailParams {
   agentEmail?: string;
   agentName?: string;
   conversationId?: string;
+  propertySlug?: string;
+  quoteDetails?: {
+    width?: string;
+    height?: string;
+    product?: string;
+    backing?: string;
+    quantity?: string;
+    instructions?: string;
+    hearAboutUs?: string;
+    budget?: string;
+    artworkName?: string;
+    artworkUrl?: string;
+  };
+}
+
+function buildQuoteRowsHtml(quoteDetails?: BookingEmailParams['quoteDetails']) {
+  if (!quoteDetails) return '';
+  const dims = [quoteDetails.width ? `W: ${escapeHtml(quoteDetails.width)}` : '', quoteDetails.height ? `H: ${escapeHtml(quoteDetails.height)}` : '']
+    .filter(Boolean)
+    .join(' × ');
+  const rows: Array<[string, string]> = [];
+  if (quoteDetails.product) rows.push(['Product', escapeHtml(quoteDetails.product)]);
+  if (dims) rows.push(['Dimensions', dims]);
+  if (quoteDetails.backing) rows.push(['Backing', escapeHtml(quoteDetails.backing)]);
+  if (quoteDetails.quantity) rows.push(['Quantity', escapeHtml(quoteDetails.quantity)]);
+  if (quoteDetails.budget) rows.push(['Budget', escapeHtml(quoteDetails.budget)]);
+  if (quoteDetails.hearAboutUs) rows.push(['Heard About Us', escapeHtml(quoteDetails.hearAboutUs)]);
+  if (quoteDetails.instructions) rows.push(['Instructions', escapeHtml(quoteDetails.instructions)]);
+  if (quoteDetails.artworkUrl) {
+    const label = escapeHtml(quoteDetails.artworkName || 'Download Artwork File');
+    rows.push(['Artwork File', `<a href="${escapeHtml(quoteDetails.artworkUrl)}" style="color: #fbbf24; text-decoration: underline;" target="_blank" rel="noopener noreferrer">${label}</a>`]);
+  }
+  return rows
+    .map(
+      ([label, val]) => `
+        <tr>
+          <td style="padding: 8px 16px; color: #94a3b8; border-bottom: 1px solid #1e293b;">${label}:</td>
+          <td style="padding: 8px 16px; color: #ffffff; font-weight: 600; border-bottom: 1px solid #1e293b;">${val}</td>
+        </tr>`
+    )
+    .join('');
 }
 
 /**
@@ -47,55 +96,64 @@ export async function sendBookingConfirmationToVisitor({
   visitorTimezone,
   service = 'E-commerce Consultation',
   websiteName = 'AMZ Solutions Hub',
+  propertySlug,
+  quoteDetails,
 }: BookingEmailParams) {
   if (!visitorEmail || !visitorEmail.includes('@')) return false;
 
+  const isPatchPromos = propertySlug === 'patch-and-promos';
   const displayDate = clientDate || date;
   const displayTime = clientTime || time;
   const displayTz = visitorTimezone ? visitorTimezone.replace('_', ' ') : 'Your Local Time';
+  const quoteRowsHtml = buildQuoteRowsHtml(quoteDetails);
 
   const mailOptions = {
     from: `"${websiteName}" <${GMAIL_USER}>`,
     to: visitorEmail,
-    subject: `Meeting Request Received: 1-on-1 Consultation with ${websiteName}`,
+    subject: isPatchPromos
+      ? `Fast Quote & Consultation Request Received - ${websiteName}`
+      : `Meeting Request Received: 1-on-1 Consultation with ${websiteName}`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background-color: #0b1120; color: #f8fafc; border-radius: 16px; border: 1px solid #1e293b;">
         <div style="text-align: center; padding-bottom: 24px; border-bottom: 1px solid #1e293b;">
-          <h1 style="color: #38bdf8; margin: 0 0 8px 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">${websiteName}</h1>
-          <p style="color: #94a3b8; margin: 0; font-size: 14px;">Consultation & Custom Quote Request</p>
+          <h1 style="color: ${isPatchPromos ? '#fbbf24' : '#38bdf8'}; margin: 0 0 8px 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">${escapeHtml(websiteName)}</h1>
+          <p style="color: #94a3b8; margin: 0; font-size: 14px;">${isPatchPromos ? 'Fast Quote & Custom Product Consultation' : 'Consultation & Custom Quote Request'}</p>
         </div>
 
         <div style="padding: 24px 0;">
           <div style="margin-bottom: 12px;">
             <span style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(245, 158, 11, 0.4); text-transform: uppercase;">
-              Status: Request Received · Pending Agent Claim
+              ${isPatchPromos ? 'Fast Quote Received · Reply Within 1 Hour' : 'Status: Request Received · Pending Agent Claim'}
             </span>
           </div>
-          <h2 style="color: #ffffff; font-size: 20px; margin-top: 8px;">Hello ${visitorName || 'Valued Client'},</h2>
+          <h2 style="color: #ffffff; font-size: 20px; margin-top: 8px;">Hello ${escapeHtml(visitorName) || 'Valued Client'},</h2>
           <p style="color: #cbd5e1; font-size: 15px; line-height: 1.6;">
-            Thank you for scheduling a consultation with <strong>${websiteName}</strong>! Your meeting request has been placed in our agent queue.
+            ${isPatchPromos
+              ? `Thank you for requesting a custom quote &amp; consultation with <strong>${escapeHtml(websiteName)}</strong>! Our production specialists will reply with your quote within 1 hour and connect for your scheduled call.`
+              : `Thank you for scheduling a consultation with <strong>${escapeHtml(websiteName)}</strong>! Your meeting request has been placed in our agent queue.`}
           </p>
 
           <div style="background-color: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin: 24px 0;">
-            <h3 style="color: #38bdf8; margin: 0 0 16px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1px;">Requested Booking Details</h3>
+            <h3 style="color: ${isPatchPromos ? '#fbbf24' : '#38bdf8'}; margin: 0 0 16px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1px;">${isPatchPromos ? 'Quote & Booking Details' : 'Requested Booking Details'}</h3>
             
             <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
               <tr>
-                <td style="padding: 8px 0; color: #94a3b8; width: 140px;">Selected Service:</td>
-                <td style="padding: 8px 0; color: #ffffff; font-weight: 600;">${service}</td>
+                <td style="padding: 8px 16px; color: #94a3b8; width: 140px; border-bottom: 1px solid #1e293b;">${isPatchPromos ? 'Summary:' : 'Selected Service:'}</td>
+                <td style="padding: 8px 16px; color: #ffffff; font-weight: 600; border-bottom: 1px solid #1e293b;">${escapeHtml(service)}</td>
+              </tr>
+              ${quoteRowsHtml}
+              <tr>
+                <td style="padding: 8px 16px; color: #94a3b8; border-bottom: 1px solid #1e293b;">Preferred Date:</td>
+                <td style="padding: 8px 16px; color: #ffffff; font-weight: 600; border-bottom: 1px solid #1e293b;">${escapeHtml(displayDate)}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Preferred Date:</td>
-                <td style="padding: 8px 0; color: #ffffff; font-weight: 600;">${displayDate}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Scheduled Time:</td>
-                <td style="padding: 8px 0; color: #ffffff; font-weight: 600;">${displayTime} <span style="color: #38bdf8; font-weight: normal; font-size: 13px;">(${displayTz})</span></td>
+                <td style="padding: 8px 16px; color: #94a3b8; border-bottom: 1px solid #1e293b;">Scheduled Time:</td>
+                <td style="padding: 8px 16px; color: #ffffff; font-weight: 600; border-bottom: 1px solid #1e293b;">${escapeHtml(displayTime)} <span style="color: #38bdf8; font-weight: normal; font-size: 13px;">(${escapeHtml(displayTz)})</span></td>
               </tr>
               ${visitorPhone ? `
               <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Contact Phone:</td>
-                <td style="padding: 8px 0; color: #ffffff; font-weight: 600;">${visitorPhone}</td>
+                <td style="padding: 8px 16px; color: #94a3b8;">Contact Phone:</td>
+                <td style="padding: 8px 16px; color: #ffffff; font-weight: 600;">${escapeHtml(visitorPhone)}</td>
               </tr>` : ''}
             </table>
           </div>
@@ -149,9 +207,12 @@ export async function sendBookingAlertToAdmin({
   agentEmail,
   agentName,
   conversationId,
+  propertySlug,
+  quoteDetails,
 }: BookingEmailParams) {
   // If an agent is actively assigned to the chat, send booking alert ONLY to that agent!
   // If no agent is assigned (pure AI chat), send to adminEmail.
+  const isPatchPromos = propertySlug === 'patch-and-promos';
   const cleanAgent = agentEmail && agentEmail.includes('@') ? agentEmail.trim() : null;
   const recipients = cleanAgent
     ? [cleanAgent]
@@ -162,13 +223,16 @@ export async function sendBookingAlertToAdmin({
   const displayClientDate = clientDate || date;
   const displayClientTime = clientTime || time;
   const displayTz = visitorTimezone ? visitorTimezone.replace('_', ' ') : 'Client Time';
+  const quoteRowsHtml = buildQuoteRowsHtml(quoteDetails);
 
   const crmChatUrl = `https://salesflow-ai-main-seven.vercel.app/livechat${conversationId ? `?chat=${conversationId}` : ''}`;
 
   const mailOptions = {
     from: `"Teals CRM Notifications" <${GMAIL_USER}>`,
     to: recipients.join(', '),
-    subject: `🔥 New Consultation Booking: ${visitorName} - ${displayPktTime} [PKT] (${websiteName})`,
+    subject: isPatchPromos
+      ? `🔥 New Fast Quote & Booking: ${visitorName} (${quoteDetails?.product || service}) - ${displayPktTime} [PKT]`
+      : `🔥 New Consultation Booking: ${visitorName} - ${displayPktTime} [PKT] (${websiteName})`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background-color: #0b1120; color: #f8fafc; border-radius: 16px; border: 1px solid #1e293b;">
         <div style="padding-bottom: 20px; border-bottom: 1px solid #1e293b;">
@@ -201,9 +265,10 @@ export async function sendBookingAlertToAdmin({
               <td style="padding: 12px 16px; color: #ffffff; font-weight: 600; border-bottom: 1px solid #1e293b;">${visitorPhone || 'Not provided'}</td>
             </tr>
             <tr>
-              <td style="padding: 12px 16px; color: #94a3b8; border-bottom: 1px solid #1e293b;">Requested Service:</td>
-              <td style="padding: 12px 16px; color: #f59e0b; font-weight: 600; border-bottom: 1px solid #1e293b;">${service}</td>
+              <td style="padding: 12px 16px; color: #94a3b8; border-bottom: 1px solid #1e293b;">${isPatchPromos ? 'Quote Summary:' : 'Requested Service:'}</td>
+              <td style="padding: 12px 16px; color: #f59e0b; font-weight: 600; border-bottom: 1px solid #1e293b;">${escapeHtml(service)}</td>
             </tr>
+            ${quoteRowsHtml}
             ${agentName ? `
             <tr>
               <td style="padding: 12px 16px; color: #94a3b8;">Chat Handled By:</td>

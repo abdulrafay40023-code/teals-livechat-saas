@@ -46,9 +46,9 @@ export function getGeminiKeyPool(siteKey?: string): string[] {
 }
 
 export const SERVICES_PATTERNS = [
-  /\b(services?|offering|offerings|solution|solutions)\b/i,
-  /\b(what do you do|what you do|what do you offer|what can you do|what are your services|what is your services|list your services|tell me your services|tell me about your services)\b/i,
-  /\b(kia services|kya services|services kia|services kya|kia kaam|kya kaam|konsi services|kaunsi services|apki services|aapki services|servcie|servcies|srvice|srvices|sarvice|sarvices|all services)\b/i
+  /\b(services?|offering|offerings|solution|solutions|products?|catalog|merchandise|items)\b/i,
+  /\b(what do you do|what you do|what do you offer|what do you sell|what can you do|what are your services|what are your products|what is your services|list your services|tell me your services|tell me about your services)\b/i,
+  /\b(kia services|kya services|services kia|services kya|kia kaam|kya kaam|konsi services|kaunsi services|apki services|aapki services|servcie|servcies|srvice|srvices|sarvice|sarvices|all services|all products)\b/i
 ];
 
 export const PRICING_PATTERNS = [
@@ -71,7 +71,7 @@ export const PROCESS_PATTERNS = [
   /\b(how it works|how does it work|process|steps|procedure|kaisay kaam karta hai|kese kaam hota hai|operational roadmap|roadmap)\b/i
 ];
 
-export const SPECIFIC_SERVICE_REGEX = /\b(amazon|fba|fbm|wholesale|private label|shopify|walmart|tiktok|tik tok|etsy|ebay|temu|dropship|dropshipping|ppc|listing|audit|ebook|e-book|ghostwriting|ghostwriter|editing|proofreading|cover design|audiobook|trailer|patch|patches|embroidered|chenille|pvc|woven|apparel|promotional)\b/i;
+export const SPECIFIC_SERVICE_REGEX = /\b(amazon|fba|fbm|wholesale|private label|shopify|walmart|tiktok|tik tok|etsy|ebay|temu|dropship|dropshipping|ppc|listing|audit|ebook|e-book|ghostwriting|ghostwriter|editing|proofreading|cover design|audiobook|trailer|patch|patches|embroidered|chenille|pvc|woven|sublimated|letterman|apparel|promotional|medal|medals|medallion|dog tag|dog tags|belt buckle|head badge|sticker|stickers|decal|decals|static cling|parking permit|keychain|keychains|ornament|ornaments|enamel pin|enamel pins|lapel pin|lapel pins|challenge coin|challenge coins|backing|velcro|heat seal)\b/i;
 
 export function hasSpecificServiceMention(text: string): boolean {
   const clean = (text || '').toLowerCase().trim();
@@ -222,6 +222,13 @@ export function sanitizeEmDashes(text: string): string {
 export function buildServicesMessage(siteConfig: any, cleanName: string | null): AIChatMessageItem {
   const list = (siteConfig.services || []).map((s: string) => `• ${s}`).join('\n');
   const greeting = cleanName ? `Hey ${cleanName}! ` : '';
+  if (siteConfig.id === 'patch-and-promos') {
+    const text = sanitizeEmDashes(`${greeting}At ${siteConfig.name}, we manufacture a wide range of custom promotional products tailored to your exact specs:\n\n${list}\n\nWe provide free digital artwork proofs, flexible order quantities, and Fast Quote responses within 1 hour. You can ask about any product or request a custom quote anytime!`);
+    return {
+      text,
+      isForm: false
+    };
+  }
   const text = sanitizeEmDashes(`${greeting}At ${siteConfig.name}, we provide end-to-end e-commerce management and automation services across top global marketplaces:\n\n${list}\n\nWe handle everything from winning product research and verified manufacturer sourcing to complete storefront setup, PPC ad campaigns, and 24/7 account health management.`);
   return {
     text,
@@ -231,6 +238,14 @@ export function buildServicesMessage(siteConfig: any, cleanName: string | null):
 
 export function buildPricingMessage(siteConfig: any, cleanName: string | null): AIChatMessageItem {
   const greeting = cleanName ? `Hey ${cleanName}! ` : '';
+  if (siteConfig.id === 'patch-and-promos') {
+    const text = sanitizeEmDashes(`${greeting}Our pricing is customized based on your chosen product, dimensions (width and height), backing option, and quantity, with wholesale bulk rates and free digital artwork proofs included.\n\nFill out the Fast Quote & Consultation form right below in the chat with your specs (and upload your artwork if ready). We will reply within 1 hour and confirm your consultation call slot:`);
+    return {
+      text,
+      isForm: true,
+      formType: 'booking'
+    };
+  }
   const text = sanitizeEmDashes(`${greeting}Our pricing is fully customized based on the scope of your project, the platform you choose (Amazon FBA, Shopify, Walmart, TikTok Shop, Etsy, or eBay), and whether you need end-to-end automation or targeted store management. We offer flexible packages tailored to fit your exact business goals and budget.\n\nPlease book a free 1-on-1 Zoom strategy meeting with our senior eCommerce specialists right below. During the call, we will walk you through our complete operational roadmap and decide on custom pricing tailored specifically to your budget and growth targets:`);
   return {
     text,
@@ -259,6 +274,13 @@ export function buildContactMessage(siteConfig: any): AIChatMessageItem {
 }
 
 export function buildProcessMessage(siteConfig: any): AIChatMessageItem {
+  if (siteConfig.id === 'patch-and-promos') {
+    const text = sanitizeEmDashes(`Our custom order process at ${siteConfig.name} is simple and fast:\n1. Submit your Fast Quote details (product, dimensions, backing, quantity, and optional artwork) below\n2. Receive your custom quote within 1 hour along with a free digital artwork proof\n3. Approve your digital proof before production begins\n4. Fast production and worldwide delivery straight to your door.`);
+    return {
+      text,
+      isForm: false
+    };
+  }
   const text = sanitizeEmDashes(`Our launch and scaling process is structured in 4 key steps:\n1. Free 1-on-1 strategy and budget alignment call\n2. High-ROI product research and verified manufacturer sourcing\n3. Store creation, SEO optimization, and inventory preparation\n4. Automated PPC advertising and 24/7 daily account management.`);
   return {
     text,
@@ -326,9 +348,9 @@ export function buildSpecificServiceMessage(rawText: string, siteConfig: any, cl
     };
   }
 
-  if (/\b(patch|patches|embroidered|chenille|pvc|woven|apparel|promotional)\b/i.test(lower)) {
+  if (/\b(patch|patches|embroidered|chenille|pvc|woven|sublimated|letterman|apparel|promotional|medal|medals|medallion|dog tag|dog tags|belt buckle|head badge|sticker|stickers|decal|decals|static cling|parking permit|keychain|keychains|ornament|ornaments|enamel pin|enamel pins|lapel pin|lapel pins|challenge coin|challenge coins|backing|velcro|heat seal)\b/i.test(lower)) {
     return {
-      text: sanitizeEmDashes(`${greeting}At ${siteConfig.name}, we craft custom embroidered, chenille, PVC, leather, and woven patches as well as custom apparel and promotional merchandise with free digital artwork proofs, flexible order quantities, and fast shipping.\n\nWhat type of patch or custom item are you looking to create, and roughly how many pieces do you need?`),
+      text: sanitizeEmDashes(`${greeting}At ${siteConfig.name}, we craft Custom Patches (Embroidered, PVC, Woven, Chenille, Leather, Sublimated, Iron-On, Hook & Loop, Hat, Military, Tactical & Letterman), Medals & Badges, Stickers & Decals, Keychains & Ornaments, Custom Enamel/Lapel Pins, and Challenge Coins with a full range of backing options (Iron-on, Velcro, Peel & Stick, Sew-on, Plastic, Pin Back, Magnetic).\n\nWhat product style, size (width x height), and quantity are you looking to order? You can also ask for a quote anytime!`),
       isForm: false
     };
   }
@@ -556,17 +578,22 @@ CORE OPERATING INSTRUCTIONS:
    - Explicitly inform the visitor: "You can also type 'real person' right here to connect with a live representative as soon as they are online."
 6. PRICING & QUOTATION INQUIRIES:
    - If the visitor asks about pricing, costs, rates, fees, prizes, packages, or estimates:
-   - Explain clearly that pricing is customized based on project scope, platform requirements, and automation tier.
-   - ALWAYS invite the visitor to book a free 1-on-1 Zoom strategy meeting with our senior eCommerce specialist team using the interactive consultation booking form right below in the chat. During the call, we review the complete roadmap and finalize custom pricing tailored specifically to their budget.
+   ${siteConfig.id === 'patch-and-promos'
+     ? `- Explain clearly that pricing depends on product type, width x height dimensions, backing option, and quantity.\n   - ALWAYS invite the visitor to fill out the interactive Fast Quote & Consultation Booking form right below in the chat (our team replies within 1 hour and confirms their call slot).`
+     : `- Explain clearly that pricing is customized based on project scope, platform requirements, and automation tier.\n   - ALWAYS invite the visitor to book a free 1-on-1 Zoom strategy meeting with our senior eCommerce specialist team using the interactive consultation booking form right below in the chat. During the call, we review the complete roadmap and finalize custom pricing tailored specifically to their budget.`}
    - NEVER tell the visitor to call a phone number or type "real person" when they ask for pricing or an estimate!
 7. HUMAN HANDOFF: If the user explicitly asks to speak to a real human, live person, or agent (e.g. "real person", "real agent", "talk to human", "live agent", "insan se baat"):
    - Append "[HANDOFF_REQUIRED]" at the very end of your response ONLY if they are directly asking for a handoff. NEVER append it if they say "before I talk to a real person" or ask for an estimate/quote first.
-8. NO REPETITIVE CANNED RESPONSES: If the visitor mentions a specific platform or service (e.g. "I need Amazon FBA", "I want Shopify", "Walmart", "Dropshipping", etc.), immediately dive into explaining what we do for that specific platform (winning product research, verified supplier sourcing, store setup, PPC campaigns, and daily fulfillment) and ask about their goals.
+8. NO REPETITIVE CANNED RESPONSES: ${siteConfig.id === 'patch-and-promos'
+  ? `If the visitor mentions a specific custom product (e.g., Embroidered Patches, PVC Patches, Die Cut Stickers, Enamel Pins, Race Medals, Keychains, Ornaments, Challenge Coins), dive directly into explaining customization options, backing choices, and free artwork proofs, and ask for their dimensions and quantity.`
+  : `If the visitor mentions a specific platform or service (e.g. "I need Amazon FBA", "I want Shopify", "Walmart", "Dropshipping", etc.), immediately dive into explaining what we do for that specific platform (winning product research, verified supplier sourcing, store setup, PPC campaigns, and daily fulfillment) and ask about their goals.`}
 9. DYNAMIC PHRASING: Keep responses fresh, motivating, and action-oriented (2-4 well-structured sentences).
 10. NO ROBOTIC PREFIXES: Never include prefixes like "Assistant:", "Tone: Warm", or internal thoughts. Return only the final clean message.
 11. CRITICAL PUNCTUATION MANDATE: NEVER use em dashes ('—'), en dashes ('–'), double hyphens ('--'), horizontal bars ('―'), or double em dashes ('——') anywhere in your responses! Always use standard commas (,), full stops (.), or natural sentences instead.
-${isAskingServices ? `\nCRITICAL: The visitor is asking about our SERVICES. You MUST list and describe the official services offered by ${siteConfig.name} clearly and comprehensively.` : ''}
-${isPricingOrBookingRequested(lastMsg) ? `\nCRITICAL PRICING & QUOTATION INSTRUCTION: The visitor is inquiring about PRICING, ESTIMATES, PACKAGES, or PRIZES. Explain clearly that our pricing is tailored to project scope and automation level, and warmly invite them to book a free 1-on-1 Zoom consultation with our senior specialist using the booking card directly below in the chat to review the strategy and finalize custom pricing. DO NOT deflect to phone numbers, and DO NOT tell them to type "real person"!` : ''}`;
+${isAskingServices ? `\nCRITICAL: The visitor is asking about our ${siteConfig.id === 'patch-and-promos' ? 'PRODUCTS & SERVICES' : 'SERVICES'}. You MUST list and describe the official offerings of ${siteConfig.name} clearly and comprehensively.` : ''}
+${isPricingOrBookingRequested(lastMsg) ? (siteConfig.id === 'patch-and-promos'
+  ? `\nCRITICAL PRICING & QUOTATION INSTRUCTION: The visitor is inquiring about PRICING, QUOTES, or BOOKING. Explain that pricing is based on product, dimensions, backing, and quantity, and invite them to submit the interactive Fast Quote & Consultation Booking form right below in the chat (reply within 1 hour + book call). DO NOT deflect to phone numbers, and DO NOT tell them to type "real person"!`
+  : `\nCRITICAL PRICING & QUOTATION INSTRUCTION: The visitor is inquiring about PRICING, ESTIMATES, PACKAGES, or PRIZES. Explain clearly that our pricing is tailored to project scope and automation level, and warmly invite them to book a free 1-on-1 Zoom consultation with our senior specialist using the booking card directly below in the chat to review the strategy and finalize custom pricing. DO NOT deflect to phone numbers, and DO NOT tell them to type "real person"!`) : ''}`;
 
   // Ultra-fast Gemini models ordered by speed, stability, and availability
   const modelsToTry = [
@@ -635,7 +662,7 @@ ${isPricingOrBookingRequested(lastMsg) ? `\nCRITICAL PRICING & QUOTATION INSTRUC
 
         const isPricing = isPricingOrBookingRequested(lastMsg) ||
           isPricingOrBookingRequested(cleanText) ||
-          /booking form|consultation booking|strategy meeting|1-on-1|zoom meeting|custom package|pricing is/i.test(cleanText);
+          /booking form|consultation booking|strategy meeting|1-on-1|zoom meeting|custom package|pricing is|fast quote|get free quote/i.test(cleanText);
 
         // Check if Gemini split its response into multiple discrete answers
         if (cleanText.includes('---MESSAGE_SPLIT---')) {
@@ -643,7 +670,7 @@ ${isPricingOrBookingRequested(lastMsg) ? `\nCRITICAL PRICING & QUOTATION INSTRUC
           if (rawParts.length > 1) {
             const parts: AIChatMessageItem[] = rawParts.map(p => {
               const isPartPricing = isPricingOrBookingRequested(p) ||
-                /booking form|consultation booking|strategy meeting|1-on-1|zoom meeting|pricing is/i.test(p);
+                /booking form|consultation booking|strategy meeting|1-on-1|zoom meeting|pricing is|fast quote|get free quote/i.test(p);
               return {
                 text: sanitizeEmDashes(p),
                 isForm: isPartPricing,

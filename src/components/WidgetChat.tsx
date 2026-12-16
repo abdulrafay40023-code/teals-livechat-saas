@@ -2404,7 +2404,7 @@ export const WidgetChat: React.FC<WidgetChatProps> = ({
                         </div>
 
                         {/* Interactive Consultation Booking Form Card */}
-                        {(m.is_form || m.form_type === 'booking' || (m.sender_type === 'ai' && /consultation booking form|strategy meeting|booking form right below|consultation booking|schedule a call|book a free 1-on-1|pricing is fully customized|our pricing is customized/i.test(m.content || ''))) && (
+                        {(m.is_form || m.form_type === 'booking' || (m.sender_type === 'ai' && /consultation booking form|strategy meeting|booking form right below|consultation booking|schedule a call|book a free 1-on-1|pricing is fully customized|our pricing is customized|fast quote & consultation|fast quote form|get free quote/i.test(m.content || ''))) && (
                           <ChatCardErrorBoundary>
                             <ConsultationBookingCard
                               conversationId={conversationId || m.conversation_id || ''}
