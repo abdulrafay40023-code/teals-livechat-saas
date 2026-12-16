@@ -848,7 +848,10 @@ const sortTimelineMessages = <T extends { id?: string; seq?: number; created_at?
     };
 
     fetchMsgs();
-    const interval = setInterval(fetchMsgs, 1500);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchMsgs();
+    }, 6000);
 
     return () => {
       clearInterval(interval);

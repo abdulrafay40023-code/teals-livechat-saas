@@ -122,7 +122,10 @@ export default function AdminPage() {
       })
       .subscribe();
 
-    const interval = setInterval(fetchAgents, 2500);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchAgents();
+    }, 20000);
     return () => {
       clearInterval(interval);
       supabase.removeChannel(channel);

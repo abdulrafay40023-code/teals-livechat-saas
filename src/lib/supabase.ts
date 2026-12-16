@@ -155,7 +155,21 @@ class NeonEventBus {
   private static async pollOnce() {
     if (this.channels.size === 0) return;
     const isVisible = typeof document === "undefined" || document.visibilityState === "visible";
-    const nextDelay = isVisible ? 1500 : 10000;
+    if (!isVisible) {
+      // Pause polling when tab is hidden and resume immediately when visible again
+      if (typeof document !== "undefined") {
+        const onVis = () => {
+          if (document.visibilityState === "visible") {
+            document.removeEventListener("visibilitychange", onVis);
+            if (this.channels.size > 0) this.scheduleNext(100);
+          }
+        };
+        document.addEventListener("visibilitychange", onVis);
+      }
+      return;
+    }
+
+    let nextDelay = 6000;
 
     if (this.inFlight) {
       this.scheduleNext(nextDelay);
@@ -192,8 +206,12 @@ class NeonEventBus {
             }
           }
         }
+      } else if (res.status >= 500 || res.status === 429) {
+        nextDelay = 30000;
       }
-    } catch {}
+    } catch {
+      nextDelay = 20000;
+    }
     this.inFlight = false;
     this.scheduleNext(nextDelay);
   }

@@ -1605,8 +1605,16 @@ export const LiveSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     channelRef.current = channel;
 
-    // 2-second rapid reconciliation poll using Web Worker (unthrottled in background tabs)
-    const stopWorkerSync = createWorkerInterval(refreshSync, 2000);
+    // Smart reconciliation poll using Web Worker (10s when active, 30s when tab hidden)
+    let hiddenTickCount = 0;
+    const stopWorkerSync = createWorkerInterval(() => {
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      if (isHidden) {
+        hiddenTickCount++;
+        if (hiddenTickCount % 3 !== 0) return;
+      }
+      refreshSync();
+    }, 10000);
 
     return () => {
       channelRef.current = null;

@@ -147,7 +147,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     };
 
     verifyAndPing();
-    activePingTimer = setInterval(verifyAndPing, 10000);
+    activePingTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      verifyAndPing();
+    }, 30000);
 
     return () => {
       if (activePingTimer) clearInterval(activePingTimer);
@@ -201,7 +204,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       })
       .subscribe();
 
-    const interval = setInterval(fetchApprovals, 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchApprovals();
+    }, 30000);
     return () => {
       clearInterval(interval);
       supabase.removeChannel(channel);

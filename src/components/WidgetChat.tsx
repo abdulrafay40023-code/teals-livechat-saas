@@ -1119,8 +1119,9 @@ export const WidgetChat: React.FC<WidgetChatProps> = ({
       }
     }
 
-    // 2. Keep visitor session online with 5s heartbeat ping
+    // 2. Keep visitor session online with 25s heartbeat ping (paused when tab hidden)
     const pingInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetch('/api/visitor/ping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1131,7 +1132,7 @@ export const WidgetChat: React.FC<WidgetChatProps> = ({
           propertySlug: propertySlug || 'amz-solutions-hub'
         })
       }).catch(() => {});
-    }, 5000);
+    }, 25000);
 
     return () => clearInterval(pingInterval);
   }, [sessionIdProp, visitorToken, pageUrl, referrerUrl, propertySlug]);
@@ -1212,12 +1213,16 @@ export const WidgetChat: React.FC<WidgetChatProps> = ({
       } catch {}
     };
 
-    const interval = setInterval(syncMessages, 2000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (!isOpen && !isHumanConnected) return;
+      syncMessages();
+    }, 5000);
     return () => {
       isCancelled = true;
       clearInterval(interval);
     };
-  }, [conversationId]);
+  }, [conversationId, isOpen, isHumanConnected]);
 
   // Real-Time WebSockets for Messages & Agent Typing
   useEffect(() => {
