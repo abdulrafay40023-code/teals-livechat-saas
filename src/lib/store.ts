@@ -283,6 +283,7 @@ class GranularStore {
     domain: string;
     slug?: string;
     category?: 'ecommerce' | 'publishing' | 'crm';
+    themeColor?: string;
   }): Promise<WebsiteConfig> {
     await this.ensureStorageLoaded();
     const cfg = buildCustomWebsiteConfig(input);

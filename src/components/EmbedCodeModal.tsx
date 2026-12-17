@@ -30,6 +30,7 @@ export const EmbedCodeModal: React.FC<EmbedCodeModalProps> = ({
   // Custom entity state
   const [customName, setCustomName] = useState('');
   const [customDomain, setCustomDomain] = useState('');
+  const [customThemeColor, setCustomThemeColor] = useState('');
   const [customSavedBanner, setCustomSavedBanner] = useState<string | null>(null);
   const [savingCustom, setSavingCustom] = useState(false);
   const [confirmRemoveSlug, setConfirmRemoveSlug] = useState<string | null>(null);
@@ -68,10 +69,14 @@ export const EmbedCodeModal: React.FC<EmbedCodeModalProps> = ({
     ? window.location.origin
     : 'https://teals-livechat-saas-seven.vercel.app';
 
+  const effectiveThemeAttr = isCustom && /^#[0-9a-fA-F]{6}$/.test(customThemeColor.trim())
+    ? `\n  data-theme-color="${customThemeColor.trim()}"`
+    : '';
+
   const htmlCode = `<!-- LiveChat AI Widget for ${effectiveName} (${effectiveDomain}) -->
 <script 
   src="${originUrl}/widget.js" 
-  data-property="${effectiveSlug}" 
+  data-property="${effectiveSlug}"${effectiveThemeAttr} 
   async>
 </script>`;
 
@@ -82,7 +87,7 @@ export function LiveChatWidget() {
   return (
     <Script
       src="${originUrl}/widget.js"
-      data-property="${effectiveSlug}"
+      data-property="${effectiveSlug}"${effectiveThemeAttr}
       strategy="lazyOnload"
     />
   );
@@ -98,12 +103,14 @@ export function LiveChatWidget() {
         name: customName.trim(),
         domain: customDomain.trim() || `${rawSlug}.com`,
         slug: rawSlug,
+        themeColor: /^#[0-9a-fA-F]{6}$/.test(customThemeColor.trim()) ? customThemeColor.trim() : undefined,
       });
       setCustomSavedBanner(`"${created.name}" (${created.domain}) has been added to Dashboard, Live Monitoring & Active Chats!`);
       if (switchSelection) {
         setSelectedSlug(created.slug);
         setCustomName('');
         setCustomDomain('');
+        setCustomThemeColor('');
       }
       return created;
     } finally {
@@ -275,6 +282,34 @@ export function LiveChatWidget() {
                   onChange={(e) => setCustomDomain(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-dark-border text-xs text-white placeholder-gray-600 focus:outline-none focus:border-purple-500"
                 />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center space-x-2">
+                <label className="text-[11px] font-semibold text-gray-300">
+                  Widget Theme Color:
+                </label>
+                <span className="text-[10px] text-purple-300">
+                  {customThemeColor ? customThemeColor : 'Auto-Detect from Website'}
+                </span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="color"
+                  value={customThemeColor || '#2563eb'}
+                  onChange={(e) => setCustomThemeColor(e.target.value)}
+                  className="w-7 h-7 rounded border border-dark-border bg-transparent cursor-pointer"
+                  title="Optional: pick a custom brand theme color"
+                />
+                {customThemeColor && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomThemeColor('')}
+                    className="text-[10px] text-gray-400 hover:text-white underline cursor-pointer"
+                  >
+                    Use Auto-Detect
+                  </button>
+                )}
               </div>
             </div>
           </div>

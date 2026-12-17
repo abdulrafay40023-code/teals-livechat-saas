@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, name, domain, slug, category } = body || {};
+    const { action, name, domain, slug, category, themeColor } = body || {};
 
     if (action === 'remove_website') {
       if (!slug || !String(slug).trim()) {
@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
       domain: String(domain || '').trim(),
       slug: slug ? String(slug).trim() : undefined,
       category: category === 'publishing' ? 'publishing' : 'ecommerce',
+      themeColor: typeof themeColor === 'string' && themeColor.trim() ? themeColor.trim() : undefined,
     });
 
     return NextResponse.json({

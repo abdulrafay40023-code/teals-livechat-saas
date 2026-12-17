@@ -226,7 +226,7 @@ interface LiveSyncContextType {
   readConvMap: Record<string, string>;
   agentPermissions: { isAdmin: boolean; assignedWebsites: string[] };
   isWebsitePermitted: (propertySlug?: string | null) => boolean;
-  addCustomWebsite: (input: { name: string; domain: string; slug?: string; category?: 'ecommerce' | 'publishing' }) => Promise<WebsiteConfig>;
+  addCustomWebsite: (input: { name: string; domain: string; slug?: string; category?: 'ecommerce' | 'publishing'; themeColor?: string }) => Promise<WebsiteConfig>;
   removeWebsite: (slug: string) => Promise<void>;
   toggleSound: () => void;
   resetAll: () => Promise<void>;
@@ -1877,6 +1877,7 @@ export const LiveSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     domain: string;
     slug?: string;
     category?: 'ecommerce' | 'publishing';
+    themeColor?: string;
   }): Promise<WebsiteConfig> => {
     const localCfg = registerCustomWebsite(input);
     setWebsitesList(getAllWebsites());

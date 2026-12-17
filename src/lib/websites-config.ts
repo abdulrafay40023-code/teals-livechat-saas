@@ -1,3 +1,17 @@
+export interface WebsiteTheme {
+  primary: string;
+  primaryHover: string;
+  primaryText: string;
+  headerBg: string;
+  headerBgEnd: string;
+  surfaceBg: string;
+  panelBg: string;
+  aiBubbleBg: string;
+  borderColor: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
 export interface WebsiteConfig {
   id: string;
   slug: string;
@@ -11,9 +25,189 @@ export interface WebsiteConfig {
   email?: string;
   category: 'ecommerce' | 'publishing' | 'crm';
   badgeColor: string;
+  theme?: WebsiteTheme;
   services: string[];
   systemPrompt: string;
   outOfScopeReply: string;
+}
+
+function normalizeHexColor(hex?: string | null): string | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const clean = hex.trim();
+  const m6 = clean.match(/^#?([0-9a-fA-F]{6})$/);
+  if (m6) return `#${m6[1].toLowerCase()}`;
+  const m3 = clean.match(/^#?([0-9a-fA-F]{3})$/);
+  if (m3) {
+    const [r, g, b] = m3[1].toLowerCase().split('');
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return null;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = normalizeHexColor(hex) || '#2563eb';
+  return [
+    parseInt(n.slice(1, 3), 16),
+    parseInt(n.slice(3, 5), 16),
+    parseInt(n.slice(5, 7), 16),
+  ];
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const w = Math.max(0, Math.min(1, weightB));
+  const r = Math.round(r1 * (1 - w) + r2 * w);
+  const g = Math.round(g1 * (1 - w) + g2 * w);
+  const b = Math.round(b1 * (1 - w) + b2 * w);
+  return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function buildThemeFromPrimaryColor(primaryHex: string, headerHex?: string | null): WebsiteTheme {
+  const primary = normalizeHexColor(primaryHex) || '#2563eb';
+  const [r, g, b] = hexToRgb(primary);
+  // Relative perceptual luminance (0..255) for crisp button/bubble text contrast
+  const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+  const primaryText = luminance > 158 ? '#0b1526' : '#ffffff';
+  const primaryHover = luminance > 158 ? mixHex(primary, '#ffffff', 0.14) : mixHex(primary, '#ffffff', 0.12);
+
+  const validHeader = normalizeHexColor(headerHex);
+  const headerBase = validHeader ? mixHex(validHeader, '#090e1a', 0.35) : mixHex('#0b1120', primary, 0.22);
+  const headerBg = mixHex(headerBase, '#070b14', 0.18);
+  const headerBgEnd = mixHex(headerBase, primary, 0.18);
+  const surfaceBg = mixHex('#080d18', primary, 0.06);
+  const panelBg = mixHex('#0d1424', primary, 0.09);
+  const aiBubbleBg = mixHex('#141d31', primary, 0.11);
+  const badgeText = mixHex(primary, '#ffffff', 0.42);
+
+  return {
+    primary,
+    primaryHover,
+    primaryText,
+    headerBg,
+    headerBgEnd,
+    surfaceBg,
+    panelBg,
+    aiBubbleBg,
+    borderColor: `rgba(${r}, ${g}, ${b}, 0.34)`,
+    badgeBg: `rgba(${r}, ${g}, ${b}, 0.18)`,
+    badgeText,
+  };
+}
+
+export const WEBSITE_THEMES: Record<string, WebsiteTheme> = {
+  'patch-and-promos': {
+    primary: '#ffa200',
+    primaryHover: '#ffb32e',
+    primaryText: '#0b1c36',
+    headerBg: '#0f2338',
+    headerBgEnd: '#163554',
+    surfaceBg: '#091524',
+    panelBg: '#0d1e33',
+    aiBubbleBg: '#132a46',
+    borderColor: 'rgba(255, 162, 0, 0.30)',
+    badgeBg: 'rgba(255, 162, 0, 0.16)',
+    badgeText: '#ffd166',
+  },
+  'amz-innovators': {
+    primary: '#ff870a',
+    primaryHover: '#e9690e',
+    primaryText: '#ffffff',
+    headerBg: '#171a1d',
+    headerBgEnd: '#251c14',
+    surfaceBg: '#0d1012',
+    panelBg: '#14181b',
+    aiBubbleBg: '#1d2227',
+    borderColor: 'rgba(255, 135, 10, 0.32)',
+    badgeBg: 'rgba(255, 135, 10, 0.18)',
+    badgeText: '#ffb366',
+  },
+  'authors-breeze': {
+    primary: '#008080',
+    primaryHover: '#009b9b',
+    primaryText: '#ffffff',
+    headerBg: '#1b2626',
+    headerBgEnd: '#113434',
+    surfaceBg: '#0d1414',
+    panelBg: '#131e1e',
+    aiBubbleBg: '#192a2a',
+    borderColor: 'rgba(0, 128, 128, 0.42)',
+    badgeBg: 'rgba(0, 128, 128, 0.22)',
+    badgeText: '#5eead4',
+  },
+  'pro-book-publishing': {
+    primary: '#b1450b',
+    primaryHover: '#ca5211',
+    primaryText: '#ffffff',
+    headerBg: '#1c1614',
+    headerBgEnd: '#2e1d15',
+    surfaceBg: '#100d0c',
+    panelBg: '#181311',
+    aiBubbleBg: '#231c18',
+    borderColor: 'rgba(177, 69, 11, 0.40)',
+    badgeBg: 'rgba(5, 192, 141, 0.18)',
+    badgeText: '#34d399',
+  },
+  'amz-writers-hub': {
+    primary: '#c81414',
+    primaryHover: '#df1c1c',
+    primaryText: '#ffffff',
+    headerBg: '#080e29',
+    headerBgEnd: '#210c17',
+    surfaceBg: '#03071e',
+    panelBg: '#080e26',
+    aiBubbleBg: '#121936',
+    borderColor: 'rgba(200, 20, 20, 0.38)',
+    badgeBg: 'rgba(200, 20, 20, 0.22)',
+    badgeText: '#fca5a5',
+  },
+  'amz-solutions-hub': {
+    primary: '#2563eb',
+    primaryHover: '#3b82f6',
+    primaryText: '#ffffff',
+    headerBg: '#0c1830',
+    headerBgEnd: '#14274c',
+    surfaceBg: '#081020',
+    panelBg: '#0d172c',
+    aiBubbleBg: '#162442',
+    borderColor: 'rgba(59, 130, 246, 0.34)',
+    badgeBg: 'rgba(37, 99, 235, 0.22)',
+    badgeText: '#93c5fd',
+  },
+  'teals-crm': {
+    primary: '#2563eb',
+    primaryHover: '#3b82f6',
+    primaryText: '#ffffff',
+    headerBg: '#0f172a',
+    headerBgEnd: '#172554',
+    surfaceBg: '#0a0f1c',
+    panelBg: '#11192e',
+    aiBubbleBg: '#131b2e',
+    borderColor: 'rgba(59, 130, 246, 0.32)',
+    badgeBg: 'rgba(37, 99, 235, 0.22)',
+    badgeText: '#93c5fd',
+  },
+};
+
+export function resolveWebsiteTheme(
+  propertySlug?: string,
+  opts?: { primary?: string | null; header?: string | null; siteTheme?: WebsiteTheme }
+): WebsiteTheme {
+  const cleanSlug = (propertySlug || '').toLowerCase().trim();
+  // 1. Handcrafted curated brand themes for our known websites
+  if (cleanSlug && WEBSITE_THEMES[cleanSlug]) {
+    return WEBSITE_THEMES[cleanSlug];
+  }
+  // 2. Custom website saved theme (from + New Website picker)
+  if (opts?.siteTheme) {
+    return opts.siteTheme;
+  }
+  // 3. Auto-detected live website brand color passed by widget.js
+  if (opts?.primary && normalizeHexColor(opts.primary)) {
+    return buildThemeFromPrimaryColor(opts.primary, opts.header);
+  }
+  // 4. Fallback default theme
+  return WEBSITE_THEMES['teals-crm'];
 }
 
 export function decodeKey(b64: string, envVar?: string): string {
@@ -416,6 +610,7 @@ export function buildCustomWebsiteConfig(input: {
   domain: string;
   slug?: string;
   category?: 'ecommerce' | 'publishing' | 'crm';
+  themeColor?: string;
 }): WebsiteConfig {
   const cleanName = (input.name || '').trim() || 'Custom Website';
   const slug = (input.slug || cleanName)
@@ -451,6 +646,9 @@ export function buildCustomWebsiteConfig(input: {
     email: `info@${domain}`,
     category,
     badgeColor: CUSTOM_BADGE_COLORS[colorIdx],
+    ...(input.themeColor && normalizeHexColor(input.themeColor)
+      ? { theme: buildThemeFromPrimaryColor(input.themeColor) }
+      : {}),
     services: [
       `${cleanName} Official Solutions & Services`,
       'Custom Project Consultation & Quotes',

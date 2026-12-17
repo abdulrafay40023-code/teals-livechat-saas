@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, Clock, User, Mail, Phone, CheckCircle2, Sparkles, Send, ArrowRight, Upload, Paperclip } from 'lucide-react';
-import { PATCH_PROMOS_PRODUCT_GROUPS, PATCH_PROMOS_BACKINGS } from '@/lib/websites-config';
+import { PATCH_PROMOS_PRODUCT_GROUPS, PATCH_PROMOS_BACKINGS, WebsiteTheme } from '@/lib/websites-config';
 
 export interface SubmittedBookingData {
   name?: string;
@@ -33,6 +33,7 @@ interface ConsultationBookingCardProps {
   conversationId: string;
   visitorToken?: string;
   propertySlug?: string;
+  theme?: WebsiteTheme;
   initialName?: string;
   initialEmail?: string;
   initialPhone?: string;
@@ -114,6 +115,7 @@ export const ConsultationBookingCard: React.FC<ConsultationBookingCardProps> = (
   conversationId,
   visitorToken,
   propertySlug = 'amz-solutions-hub',
+  theme,
   initialName = '',
   initialEmail = '',
   initialPhone = '',
@@ -520,9 +522,15 @@ export const ConsultationBookingCard: React.FC<ConsultationBookingCardProps> = (
   }
 
   return (
-    <div className={`mt-2.5 p-3.5 rounded-xl text-left shadow-xl max-w-full border ${isPatchPromos ? 'bg-[#0e2b5c] border-amber-400/40' : 'bg-[#0b1222] border-blue-500/30'}`}>
-      <div className={`flex items-center space-x-2 mb-2 pb-2 border-b ${isPatchPromos ? 'border-white/15' : 'border-gray-800'}`}>
-        <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 border ${isPatchPromos ? 'bg-amber-400/15 border-amber-400/40 text-amber-400' : 'bg-blue-600/20 border-blue-500/30 text-blue-400'}`}>
+    <div
+      className={`mt-2.5 p-3.5 rounded-xl text-left shadow-xl max-w-full border ${isPatchPromos ? 'bg-[#0e2b5c] border-amber-400/40' : ''}`}
+      style={!isPatchPromos && theme ? { backgroundColor: theme.panelBg, borderColor: theme.borderColor } : (!isPatchPromos ? { backgroundColor: '#0b1222', borderColor: 'rgba(59,130,246,0.3)' } : undefined)}
+    >
+      <div className={`flex items-center space-x-2 mb-2 pb-2 border-b ${isPatchPromos ? 'border-white/15' : 'border-white/10'}`}>
+        <div
+          className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 border ${isPatchPromos ? 'bg-amber-400/15 border-amber-400/40 text-amber-400' : ''}`}
+          style={!isPatchPromos && theme ? { backgroundColor: theme.badgeBg, borderColor: theme.borderColor, color: theme.badgeText } : (!isPatchPromos ? { backgroundColor: 'rgba(37,99,235,0.2)', borderColor: 'rgba(59,130,246,0.3)', color: '#60a5fa' } : undefined)}
+        >
           {isPatchPromos ? <Sparkles className="w-3.5 h-3.5" /> : <Calendar className="w-3.5 h-3.5" />}
         </div>
         <div>
@@ -867,11 +875,12 @@ export const ConsultationBookingCard: React.FC<ConsultationBookingCardProps> = (
         <button
           type="submit"
           disabled={submitting || uploadingFile}
-          className={`w-full mt-2 py-2 px-3 rounded-lg font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5 disabled:opacity-50 cursor-pointer ${
+          className={`w-full mt-2 py-2 px-3 rounded-lg font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5 disabled:opacity-50 cursor-pointer hover:brightness-110 ${
             isPatchPromos
               ? 'bg-amber-400 hover:bg-amber-300 text-[#0e2b5c] font-extrabold tracking-wide uppercase'
-              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white'
+              : ''
           }`}
+          style={!isPatchPromos ? { backgroundColor: theme?.primary || '#2563eb', color: theme?.primaryText || '#ffffff' } : undefined}
         >
           {submitting ? (
             <span>{isPatchPromos ? 'Submitting Quote & Booking...' : 'Scheduling Consultation...'}</span>

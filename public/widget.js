@@ -274,44 +274,136 @@
   window.addEventListener('pagehide', handleOffline);
   window.addEventListener('unload', handleOffline);
 
-  // Embed Live Chat Iframe
-  if (!isAdmin) {
-    var iframe = document.createElement('iframe');
-    iframe.id = 'teals-livechat-iframe';
-    iframe.src = serverOrigin + '/widget?property=' + encodeURIComponent(propertySlug) + '&page=' + encodeURIComponent(window.location.href || window.location.pathname || '/') + '&ref=' + encodeURIComponent(document.referrer || 'Direct') + '&session=' + encodeURIComponent(tabSessionId) + '&token=' + encodeURIComponent(visitorToken) + '&embedded=1&_v=20260912_1';
-    iframe.style.position = 'fixed';
-    iframe.style.bottom = '20px';
-    iframe.style.right = '20px';
-    iframe.style.width = '80px';
-    iframe.style.height = '80px';
-    iframe.style.border = 'none';
-    iframe.style.zIndex = '9999999';
-    iframe.style.colorScheme = 'none';
-    iframe.style.background = 'transparent';
-    iframe.allow = 'autoplay';
+  // Auto-detect host website's brand primary & header colors for automatic theme matching
+  function parseRgbToHex(str) {
+    if (!str || typeof str !== 'string') return null;
+    var s = str.trim().toLowerCase();
+    if (s === 'transparent' || s === 'none' || s === 'inherit' || s === 'initial') return null;
+    var hm6 = s.match(/^#([0-9a-f]{6})$/);
+    if (hm6) return '#' + hm6[1];
+    var hm3 = s.match(/^#([0-9a-f]{3})$/);
+    if (hm3) return '#' + hm3[1][0] + hm3[1][0] + hm3[1][1] + hm3[1][1] + hm3[1][2] + hm3[1][2];
+    var rm = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
+    if (!rm) return null;
+    if (rm[4] !== undefined && parseFloat(rm[4]) < 0.25) return null;
+    var r = Math.min(255, parseInt(rm[1], 10));
+    var g = Math.min(255, parseInt(rm[2], 10));
+    var b = Math.min(255, parseInt(rm[3], 10));
+    return '#' + [r, g, b].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('');
+  }
 
-    window.addEventListener('message', function (e) {
-      if (e.data && e.data.type === 'TEALS_WIDGET_RESIZE') {
-        if (e.data.isOpen === true) {
-          iframe.style.width = '400px';
-          iframe.style.height = '580px';
-        } else if (e.data.isOpen === 'bubble') {
-          // Show greeting bubble - expand enough so multiline agent message is never clipped
-          iframe.style.width = '380px';
-          iframe.style.height = '200px';
-        } else {
-          iframe.style.width = '80px';
-          iframe.style.height = '80px';
+  function isVibrantBrandColor(hex) {
+    if (!hex) return false;
+    var r = parseInt(hex.slice(1, 3), 16);
+    var g = parseInt(hex.slice(3, 5), 16);
+    var b = parseInt(hex.slice(5, 7), 16);
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var diff = max - min;
+    var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    // Reject pure white, pure black, and dull grays
+    return diff >= 28 && lum >= 32 && lum <= 235;
+  }
+
+  function detectSiteBrandColors() {
+    var primary = null;
+    var header = null;
+    try {
+      var explicitColor = scriptEl && scriptEl.getAttribute('data-theme-color');
+      if (explicitColor && parseRgbToHex(explicitColor)) {
+        primary = parseRgbToHex(explicitColor);
+      }
+
+      if (!primary) {
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        var metaHex = metaTheme ? parseRgbToHex(metaTheme.getAttribute('content')) : null;
+        if (isVibrantBrandColor(metaHex)) primary = metaHex;
+      }
+
+      if (!primary && window.getComputedStyle && document.documentElement) {
+        var rootStyle = window.getComputedStyle(document.documentElement);
+        var varNames = ['--primary', '--color-primary', '--brand-color', '--brand', '--accent', '--btn-bg-color', '--theme-color', '--main-color', '--bs-primary'];
+        for (var i = 0; i < varNames.length; i++) {
+          var vHex = parseRgbToHex(rootStyle.getPropertyValue(varNames[i]));
+          if (isVibrantBrandColor(vHex)) {
+            primary = vHex;
+            break;
+          }
         }
       }
-    });
 
-    if (document.body) {
-      document.body.appendChild(iframe);
-    } else {
-      window.addEventListener('DOMContentLoaded', function () {
-        document.body.appendChild(iframe);
+      if (!primary && window.getComputedStyle) {
+        var btnSelectors = 'a.btn-primary, button.btn-primary, .btn, button[type="submit"], a[class*="btn"], button[class*="cta"], header a[class*="button"], nav a[class*="btn"], button';
+        var btns = document.querySelectorAll(btnSelectors);
+        for (var j = 0; j < Math.min(btns.length, 25); j++) {
+          var bgHex = parseRgbToHex(window.getComputedStyle(btns[j]).backgroundColor);
+          if (isVibrantBrandColor(bgHex)) {
+            primary = bgHex;
+            break;
+          }
+        }
+      }
+
+      if (window.getComputedStyle) {
+        var hdrEl = document.querySelector('header, nav, .navbar, .site-header');
+        if (hdrEl) {
+          var hdrHex = parseRgbToHex(window.getComputedStyle(hdrEl).backgroundColor);
+          if (hdrHex && hdrHex !== '#ffffff') {
+            header = hdrHex;
+          }
+        }
+      }
+    } catch (e) {}
+    return { primary: primary, header: header };
+  }
+
+  // Embed Live Chat Iframe
+  if (!isAdmin) {
+    function mountWidgetIframe() {
+      if (document.getElementById('teals-livechat-iframe')) return;
+      var brandColors = detectSiteBrandColors();
+      var iframe = document.createElement('iframe');
+      iframe.id = 'teals-livechat-iframe';
+      var themeQs = '';
+      if (brandColors.primary) themeQs += '&themePrimary=' + encodeURIComponent(brandColors.primary);
+      if (brandColors.header) themeQs += '&themeHeader=' + encodeURIComponent(brandColors.header);
+      iframe.src = serverOrigin + '/widget?property=' + encodeURIComponent(propertySlug) + '&page=' + encodeURIComponent(window.location.href || window.location.pathname || '/') + '&ref=' + encodeURIComponent(document.referrer || 'Direct') + '&session=' + encodeURIComponent(tabSessionId) + '&token=' + encodeURIComponent(visitorToken) + '&embedded=1' + themeQs + '&_v=20261218_theme';
+      iframe.style.position = 'fixed';
+      iframe.style.bottom = '20px';
+      iframe.style.right = '20px';
+      iframe.style.width = '80px';
+      iframe.style.height = '80px';
+      iframe.style.border = 'none';
+      iframe.style.zIndex = '9999999';
+      iframe.style.colorScheme = 'none';
+      iframe.style.background = 'transparent';
+      iframe.allow = 'autoplay';
+
+      window.addEventListener('message', function (e) {
+        if (e.data && e.data.type === 'TEALS_WIDGET_RESIZE') {
+          if (e.data.isOpen === true) {
+            iframe.style.width = '400px';
+            iframe.style.height = '580px';
+          } else if (e.data.isOpen === 'bubble') {
+            // Show greeting bubble - expand enough so multiline agent message is never clipped
+            iframe.style.width = '380px';
+            iframe.style.height = '200px';
+          } else {
+            iframe.style.width = '80px';
+            iframe.style.height = '80px';
+          }
+        }
       });
+
+      document.body.appendChild(iframe);
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', mountWidgetIframe);
+    } else if (document.body) {
+      mountWidgetIframe();
+    } else {
+      window.addEventListener('DOMContentLoaded', mountWidgetIframe);
     }
   }
 })();
